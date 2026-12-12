@@ -1,0 +1,13 @@
+{
+  "name": "@cardiac-agent-tracer/core-tools",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Ethiopian calendar, BPG adherence, vitamin K reference, and safety/PII guard for Cardiac Companion Care-Prep.",
+  "exports": {
+    "./ethiopian-calendar": "./ethiopian-calendar.mjs",
+    "./bpg-adherence": "./bpg-adherence.mjs",
+    "./vitk-ethiopia": "./vitk-ethiopia.mjs",
+    "./safety-pii-guard": "./safety-pii-guard.mjs"
+  }
+}

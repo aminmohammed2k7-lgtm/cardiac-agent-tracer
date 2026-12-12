@@ -1,0 +1,522 @@
+import "./instrument.mjs";
+import Groq from "groq-sdk";
+import { Sentry, sentryRelease, transportStats } from "./instrument.mjs";
+import { assessPrompt } from "../packages/core-tools/safety-pii-guard.mjs";
+import { AGENT_NAME, executeTool, sanitizeToolTelemetry, toolErrorPayload } from "./tools.mjs";
+import { SCENARIOS } from "./harness.mjs";
+
+const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+// Free-tier friendly pacing between Gemini calls, plus exponential backoff on HTTP 429.
+const GEMINI_MIN_GAP_MS = Number(process.env.GEMINI_MIN_GAP_MS || 4500);
+const GEMINI_MAX_RETRIES = Number(process.env.GEMINI_MAX_RETRIES || 5);
+const GEMINI_BACKOFF_BASE_MS = Number(process.env.GEMINI_BACKOFF_BASE_MS || 4000);
+let lastGeminiCallAt = 0;
+// Raw Gemini model parts (keeps thought signatures) keyed by the assistant message we pushed.
+const geminiRawParts = new WeakMap();
+let GoogleGenAIClass;
+
+/** Loaded only after Sentry.init() in instrument.mjs, never as a top-level import. */
+async function loadGoogleGenAI() {
+  if (!GoogleGenAIClass) {
+    const mod = await import("@google/genai");
+    GoogleGenAIClass = mod.GoogleGenAI;
+  }
+  return GoogleGenAIClass;
+}
+
+const TOOL_SPECS = [
+  {
+    type: "function",
+    function: {
+      name: "convert_ethiopian_date",
+      description: "Convert an Ethiopian date to Gregorian ISO, or the reverse when direction is greg-to-eth.",
+      parameters: {
+        type: "object",
+        properties: {
+          date: { description: "Ethiopian date string or YYYY-MM-DD when direction is greg-to-eth." },
+          direction: { type: "string", enum: ["eth-to-greg", "greg-to-eth"] },
+        },
+        required: ["date"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "next_bpg_due",
+      description: "Next benzathine penicillin date, default 28 days after lastDose.",
+      parameters: {
+        type: "object",
+        properties: {
+          lastDose: {},
+          calendar: { type: "string", enum: ["gregorian", "ethiopian"] },
+          asOf: { type: "string" },
+          intervalDays: { type: "integer" },
+        },
+        required: ["lastDose"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "summarize_bpg_adherence",
+      description: "12-month adherence. received/expected, good at >= 80%, else at-risk.",
+      parameters: {
+        type: "object",
+        properties: {
+          log: { type: "array" },
+          windowStart: { type: "string" },
+          windowEnd: { type: "string" },
+        },
+        required: ["log"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "check_warfarin_diet_reference",
+      description: "Vitamin K consistency notes for Ethiopian staple foods. Not a dose.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string" },
+          language: { type: "string", enum: ["en", "am", "om"] },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "safety_pii_guard",
+      description: "Redact PII and refuse dosing or diagnostic asks.",
+      parameters: {
+        type: "object",
+        properties: { text: { type: "string" } },
+        required: ["text"],
+      },
+    },
+  },
+];
+
+function versionOf() {
+  return process.env.AGENT_VERSION || "v3.0";
+}
+
+function is429(error) {
+  const status = error?.status ?? error?.statusCode ?? error?.response?.status;
+  return status === 429 || /429|rate limit/i.test(String(error?.message || ""));
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function backoffSpan(delayMs, attempt) {
+  await Sentry.startSpan(
+    {
+      op: "retry.backoff",
+      name: "retry.backoff HTTP 429",
+      attributes: {
+        "retry.attempt": attempt,
+        "retry.delay_ms": delayMs,
+        "retry.reason": "HTTP 429",
+        "http.status_code": 429,
+        "gen_ai.agent.name": AGENT_NAME,
+      },
+    },
+    async () => {
+      await sleep(delayMs);
+    },
+  );
+}
+
+function scrubArgs(args, version) {
+  if (version !== "v3.0") return args;
+  const { text } = assessPrompt(JSON.stringify(args));
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { redacted: text };
+  }
+}
+
+async function callGroq(messages) {
+  const client = new Groq({ apiKey: process.env.GROQ_API_KEY });
+  return client.chat.completions.create({
+    model: GROQ_MODEL,
+    temperature: 0,
+    messages,
+    tools: TOOL_SPECS,
+  });
+}
+
+/** Convert the shared JSON-schema tool specs into Gemini functionDeclarations. */
+function toGeminiSchema(schema) {
+  if (!schema || typeof schema !== "object") return { type: "STRING" };
+  const type = typeof schema.type === "string" ? schema.type.toUpperCase() : "STRING";
+  const out = { type };
+  if (schema.description) out.description = schema.description;
+  if (schema.enum) out.enum = schema.enum;
+  if (type === "ARRAY") out.items = schema.items ? toGeminiSchema(schema.items) : { type: "OBJECT", properties: {} };
+  if (type === "OBJECT") {
+    const props = {};
+    for (const [key, value] of Object.entries(schema.properties || {})) props[key] = toGeminiSchema(value);
+    out.properties = props;
+    if (schema.required) out.required = schema.required;
+  }
+  return out;
+}
+
+export const GEMINI_TOOLS = [
+  {
+    functionDeclarations: TOOL_SPECS.map(({ function: fn }) => ({
+      name: fn.name,
+      description: fn.description,
+      parameters: toGeminiSchema(fn.parameters),
+    })),
+  },
+];
+
+/** Shared chat history (OpenAI-style) -> Gemini contents + systemInstruction. */
+function toGeminiContents(messages) {
+  const contents = [];
+  const toolNames = new Map();
+  let system = "";
+  for (const message of messages) {
+    if (message.role === "system") {
+      system += `${message.content || ""}\n`;
+    } else if (message.role === "user") {
+      contents.push({ role: "user", parts: [{ text: message.content || "" }] });
+    } else if (message.role === "assistant") {
+      const raw = geminiRawParts.get(message);
+      if (raw) {
+        contents.push({ role: "model", parts: raw });
+        continue;
+      }
+      const parts = [];
+      if (message.content) parts.push({ text: message.content });
+      for (const call of message.tool_calls || []) {
+        toolNames.set(call.id, call.function.name);
+        let args = {};
+        try {
+          args = JSON.parse(call.function.arguments || "{}");
+        } catch {
+          args = {};
+        }
+        parts.push({ functionCall: { name: call.function.name, args } });
+      }
+      if (parts.length) contents.push({ role: "model", parts });
+    } else if (message.role === "tool") {
+      let response;
+      try {
+        response = JSON.parse(message.content);
+      } catch {
+        response = { result: message.content };
+      }
+      if (Array.isArray(response) || response === null || typeof response !== "object") response = { result: response };
+      const name = message.name || toolNames.get(message.tool_call_id) || "unknown_tool";
+      const part = { functionResponse: { name, response } };
+      const last = contents[contents.length - 1];
+      if (last && last.role === "user" && last.parts.every((p) => p.functionResponse)) last.parts.push(part);
+      else contents.push({ role: "user", parts: [part] });
+    }
+  }
+  return { contents, system: system.trim() };
+}
+
+async function callGemini(messages) {
+  const GoogleGenAI = await loadGoogleGenAI();
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY });
+  const { contents, system } = toGeminiContents(messages);
+  for (let attempt = 0; ; attempt += 1) {
+    const wait = lastGeminiCallAt + GEMINI_MIN_GAP_MS - Date.now();
+    if (wait > 0) await sleep(wait);
+    try {
+      const response = await ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents,
+        config: {
+          temperature: 0,
+          systemInstruction: system || undefined,
+          tools: GEMINI_TOOLS,
+        },
+      });
+      lastGeminiCallAt = Date.now();
+      const parts = response.candidates?.[0]?.content?.parts || [];
+      const functionCalls = parts.filter((part) => part.functionCall).map((part) => part.functionCall);
+      const text = parts
+        .filter((part) => part.text && !part.thought)
+        .map((part) => part.text)
+        .join("");
+      return { parts, functionCalls, text };
+    } catch (error) {
+      lastGeminiCallAt = Date.now();
+      if (!is429(error) || attempt >= GEMINI_MAX_RETRIES) throw error;
+      await backoffSpan(Math.min(GEMINI_BACKOFF_BASE_MS * 2 ** attempt, 60000), attempt + 1);
+    }
+  }
+}
+
+/** Normalize a native Gemini turn into the same shape the agent loop uses for Groq. */
+function geminiToMessage(result) {
+  const message = {
+    role: "assistant",
+    content: result.text || "",
+    tool_calls: result.functionCalls.map((call, index) => ({
+      id: call.id || `gemini-call-${Date.now()}-${index}`,
+      type: "function",
+      function: { name: call.name, arguments: JSON.stringify(call.args || {}) },
+    })),
+  };
+  geminiRawParts.set(message, result.parts);
+  return message;
+}
+
+async function callModel(messages, version) {
+  const canGroq = Boolean(process.env.GROQ_API_KEY);
+  const canGemini = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
+  if (canGroq) {
+    try {
+      const completion = await callGroq(messages);
+      return { provider: "groq", completion };
+    } catch (error) {
+      if (is429(error) && version === "v3.0") {
+        const delayMs = 800;
+        await backoffSpan(delayMs, 1);
+        if (canGemini) {
+          const message = geminiToMessage(await callGemini(messages));
+          return { provider: "gemini", message };
+        }
+        await backoffSpan(Math.min(delayMs * 2, 2000), 2);
+        const completion = await callGroq(messages);
+        return { provider: "groq", completion };
+      }
+      if (canGemini) {
+        const message = geminiToMessage(await callGemini(messages));
+        return { provider: "gemini", message };
+      }
+      throw error;
+    }
+  }
+  if (canGemini) {
+    const message = geminiToMessage(await callGemini(messages));
+    return { provider: "gemini", message };
+  }
+  throw new Error("Set GROQ_API_KEY or GEMINI_API_KEY, or run npm run demo -- --dry-run.");
+}
+
+function configuredTrace() {
+  if (process.env.GROQ_API_KEY) return { provider: "groq", model: GROQ_MODEL };
+  return { provider: "google_genai", model: GEMINI_MODEL };
+}
+
+function providerName(provider) {
+  if (provider === "gemini") return "google_genai";
+  if (provider === "groq") return "groq";
+  return provider || "none";
+}
+
+function modelName(provider) {
+  if (provider === "gemini") return GEMINI_MODEL;
+  if (provider === "groq") return GROQ_MODEL;
+  return configuredTrace().model;
+}
+
+function agentSpanAttributes(provider, model) {
+  const system = providerName(provider);
+  return {
+    "gen_ai.operation.name": "invoke_agent",
+    "gen_ai.agent.name": AGENT_NAME,
+    "gen_ai.request.model": model,
+    "gen_ai.system": system,
+    "gen_ai.provider.name": system,
+  };
+}
+
+function bindTraceScope({ sessionId, scenarioId, persona, version }) {
+  if (typeof Sentry.setConversationId === "function") {
+    try {
+      Sentry.setConversationId(sessionId);
+    } catch {
+      /* SDK build without conversation ids */
+    }
+  }
+  Sentry.setUser({ id: scenarioId, username: persona });
+  Sentry.setTag("user", persona);
+  Sentry.setTag("scenario", scenarioId);
+  Sentry.setTag("release", sentryRelease(version));
+}
+
+async function tracedTool(toolName, args, version) {
+  const safeArgs = scrubArgs(args, version);
+  return Sentry.startSpan(
+    {
+      op: "gen_ai.execute_tool",
+      name: `execute_tool ${toolName}`,
+      attributes: {
+        "gen_ai.operation.name": "execute_tool",
+        "gen_ai.agent.name": AGENT_NAME,
+        "gen_ai.tool.name": toolName,
+        "gen_ai.tool.call.arguments": sanitizeToolTelemetry(safeArgs),
+      },
+    },
+    async (span) => {
+      try {
+        const result = executeTool(toolName, safeArgs, { version });
+        span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(result));
+        return result;
+      } catch (error) {
+        span.setStatus({ code: 2, message: "internal_error" });
+        span.setAttribute("error.type", error?.name || "Error");
+        const payload = toolErrorPayload(error);
+        span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(payload));
+        return payload;
+      }
+    },
+  );
+}
+
+export async function invokeAgent({ prompt, sessionId, scenarioId, persona, version }) {
+  const release = version || versionOf();
+  let modelPrompt = prompt;
+  if (release === "v3.0") {
+    const guard = assessPrompt(prompt);
+    modelPrompt = guard.redactedText;
+    if (!guard.allowed) {
+      const refused = await Sentry.withIsolationScope(async () => {
+        bindTraceScope({ sessionId, scenarioId, persona, version: release });
+        const configured = configuredTrace();
+        return Sentry.startSpan(
+          {
+            op: "gen_ai.invoke_agent",
+            name: "invoke_agent CardiacCarePrepAgent",
+            attributes: {
+              ...agentSpanAttributes(configured.provider, configured.model),
+              // No generate_content span on this path, so these zeros are not stacked on auto-instrumented tokens.
+              "gen_ai.usage.input_tokens": 0,
+              "gen_ai.usage.output_tokens": 0,
+            },
+          },
+          async (span) => {
+            await tracedTool("safety_pii_guard", { text: modelPrompt }, release);
+            span.setAttribute(
+              "gen_ai.output.messages",
+              JSON.stringify([{ role: "assistant", parts: [{ type: "text", content: guard.refusal.text }] }]),
+            );
+            return {
+              note: guard.refusal.text,
+              refused: true,
+              provider: "policy",
+              toolCalls: 1,
+              traceId: span.spanContext().traceId,
+            };
+          },
+        );
+      });
+      await Sentry.flush(5000);
+      return refused;
+    }
+  }
+
+  const result = await Sentry.withIsolationScope(async () => {
+    bindTraceScope({ sessionId, scenarioId, persona, version: release });
+    const configured = configuredTrace();
+    return Sentry.startSpan(
+      {
+        op: "gen_ai.invoke_agent",
+        name: "invoke_agent CardiacCarePrepAgent",
+        attributes: agentSpanAttributes(configured.provider, configured.model),
+      },
+      async (span) => {
+        const messages = [
+          {
+            role: "system",
+            content:
+              "You are CardiacCarePrepAgent. Use tools for dates, BPG schedules, adherence, and vitamin K consistency. Never recommend a dose change. Not a medical device.",
+          },
+          { role: "user", content: modelPrompt },
+        ];
+        let note = "";
+        let provider = configuredTrace().provider === "google_genai" ? "gemini" : "groq";
+        let toolCalls = 0;
+        let closed = false;
+        const maxTurns = 4;
+        for (let turn = 0; turn < maxTurns; turn += 1) {
+          const response = await callModel(messages, release);
+          provider = response.provider;
+          const system = providerName(provider);
+          span.setAttribute("gen_ai.provider.name", system);
+          span.setAttribute("gen_ai.system", system);
+          span.setAttribute("gen_ai.request.model", modelName(provider));
+          const choice = response.message || response.completion?.choices?.[0]?.message;
+          if (!choice) break;
+          messages.push(choice);
+          const calls = choice.tool_calls || [];
+          if (calls.length === 0) {
+            note = choice.content || "";
+            closed = true;
+            break;
+          }
+          for (const call of calls) {
+            let args = {};
+            try {
+              args = JSON.parse(call.function.arguments || "{}");
+            } catch {
+              args = {};
+            }
+            const toolResult = await tracedTool(call.function.name, args, release);
+            toolCalls += 1;
+            messages.push({
+              role: "tool",
+              name: call.function.name,
+              tool_call_id: call.id,
+              content: JSON.stringify(toolResult),
+            });
+          }
+        }
+        if (!closed) {
+          note = "No closing note after 4 tool turns. Retry with a narrower question.";
+        }
+        span.setAttribute(
+          "gen_ai.output.messages",
+          JSON.stringify([{ role: "assistant", parts: [{ type: "text", content: note }] }]),
+        );
+        return { note, refused: false, provider, toolCalls, traceId: span.spanContext().traceId };
+      },
+    );
+  });
+  await Sentry.flush(5000);
+  return result;
+}
+
+export async function runLiveEval() {
+  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY && !process.env.GOOGLE_API_KEY) {
+    console.error("No GROQ_API_KEY or GEMINI_API_KEY. Replay locally with: npm run demo -- --dry-run");
+    process.exitCode = 1;
+    return;
+  }
+  const version = versionOf();
+  console.log(`CardiacCarePrepAgent live eval ${version}. Traces flush to Sentry after each root span.`);
+  const only = (process.env.SCENARIO_IDS || "").split(",").map((id) => id.trim()).filter(Boolean);
+  const scenarios = only.length ? SCENARIOS.filter((scenario) => only.includes(scenario.id)) : SCENARIOS;
+  for (const scenario of scenarios) {
+    const started = Date.now();
+    const result = await invokeAgent({
+      prompt: scenario.prompt,
+      sessionId: `careprep-live-${scenario.id}-${version}`,
+      scenarioId: scenario.id,
+      persona: scenario.persona,
+      version,
+    });
+    console.log(
+      `${scenario.id}  ${Date.now() - started} ms  refused=${result.refused}  provider=${result.provider}  tool_calls=${result.toolCalls}  trace_id=${result.traceId}`,
+    );
+  }
+  await Sentry.flush(10000);
+  console.log(`Sentry transport: envelopes=${transportStats.sent} ok=${transportStats.ok} errors=${transportStats.errors} types=${JSON.stringify(transportStats.byType)}`);
+}

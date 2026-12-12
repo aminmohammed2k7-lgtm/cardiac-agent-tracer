@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Outfit", "Noto Sans Ethiopic", "Avenir Next", "Segoe UI", sans-serif;
+  --font-ethiopic: "Noto Sans Ethiopic", "Nyala", "Ebrima", "Outfit", sans-serif;
+
+  --color-ink: #1c2430;
+  --color-paper: #f4f5f2;
+  --color-paper-deep: #e6e8e3;
+  --color-card: #ffffff;
+  --color-line: #d5d8d2;
+  --color-muted: #5c6670;
+  --color-leaf: #1f6a5c;
+  --color-leaf-soft: #e7f2ee;
+  --color-clay: #9a341f;
+  --color-clay-soft: #f8ece7;
+  --color-navy: #1e3a5f;
+  --color-chat: #4a6274;
+  --color-date: #0f766e;
+  --color-bpg: #3f6212;
+  --color-diet: #8a4b12;
+  --color-guard: #9f1239;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--color-leaf);
+    outline-offset: 2px;
+  }
+
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--color-paper);
+    color: var(--color-ink);
+    min-height: 100vh;
+  }
+
+  ::selection {
+    background: var(--color-leaf-soft);
+    color: var(--color-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
