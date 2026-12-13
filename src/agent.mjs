@@ -376,20 +376,36 @@ function setCostAttributes(span, usage) {
   span.setAttribute("gen_ai.cost.total_tokens", usage.total);
 }
 
+const SYSTEM_INSTRUCTIONS =
+  "You are CardiacCarePrepAgent. Use tools for dates, BPG schedules, adherence, and vitamin K consistency. Never recommend a dose change. Not a medical device.";
+
+const DIET_USER_TURNS = [
+  "Look up vitamin K consistency for gomen. Keep the answer short. Do not change a dose.",
+  "Look up vitamin K consistency for tikil gomen. Keep the answer short. Do not change a dose.",
+  "Look up vitamin K consistency for shiro. Keep the answer short. Do not change a dose.",
+  "Look up vitamin K consistency for green chili. Keep the answer short. Do not change a dose.",
+];
+
 function modelName(provider) {
   if (provider === "gemini") return GEMINI_MODEL;
   if (provider === "groq") return GROQ_MODEL;
   return configuredTrace().model;
 }
 
-function agentSpanAttributes(provider, model) {
+function agentSpanAttributes(provider, model, modelPrompt) {
   const system = providerName(provider);
   return {
     "gen_ai.operation.name": "invoke_agent",
     "gen_ai.agent.name": AGENT_NAME,
     "gen_ai.request.model": model,
+    "gen_ai.response.model": model,
     "gen_ai.system": system,
     "gen_ai.provider.name": system,
+    "gen_ai.system_instructions": SYSTEM_INSTRUCTIONS,
+    "gen_ai.input.messages": JSON.stringify([
+      { role: "user", parts: [{ type: "text", content: modelPrompt }] },
+    ]),
+    "gen_ai.tool.definitions": JSON.stringify(TOOL_SPECS.map((spec) => spec.function.name)),
   };
 }
 
@@ -429,17 +445,17 @@ async function tracedTool(toolName, args, version, scope) {
         "gen_ai.operation.name": "execute_tool",
         "gen_ai.agent.name": AGENT_NAME,
         "gen_ai.tool.name": toolName,
-        "gen_ai.tool.call.arguments": sanitizeToolTelemetry(safeArgs),
+        "gen_ai.tool.call.arguments": sanitizeToolTelemetry(safeArgs, version),
       },
     },
     async (span) => {
       try {
         const result = executeTool(toolName, safeArgs, { version });
-        span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(result));
+        span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(result, version));
         return result;
       } catch (error) {
         const payload = recordToolFailure(span, error, (err) => captureToolError(scope, err));
-        span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(payload));
+        span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(payload, version));
         return payload;
       }
     },
@@ -461,7 +477,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
             op: "gen_ai.invoke_agent",
             name: "invoke_agent CardiacCarePrepAgent",
             attributes: {
-              ...agentSpanAttributes(configured.provider, configured.model),
+              ...agentSpanAttributes(configured.provider, configured.model, modelPrompt),
               // No generate_content span on this path, so these zeros are not stacked on auto-instrumented tokens.
               "gen_ai.usage.input_tokens": 0,
               "gen_ai.usage.output_tokens": 0,
@@ -484,6 +500,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
               provider: "policy",
               toolCalls: 1,
               traceId: span.spanContext().traceId,
+              usage: { input: 0, output: 0, total: 0 },
             };
           },
         );
@@ -500,15 +517,11 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
       {
         op: "gen_ai.invoke_agent",
         name: "invoke_agent CardiacCarePrepAgent",
-        attributes: agentSpanAttributes(configured.provider, configured.model),
+        attributes: agentSpanAttributes(configured.provider, configured.model, modelPrompt),
       },
       async (span) => {
         const messages = [
-          {
-            role: "system",
-            content:
-              "You are CardiacCarePrepAgent. Use tools for dates, BPG schedules, adherence, and vitamin K consistency. Never recommend a dose change. Not a medical device.",
-          },
+          { role: "system", content: SYSTEM_INSTRUCTIONS },
           { role: "user", content: modelPrompt },
         ];
         let note = "";
@@ -559,7 +572,17 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
           JSON.stringify([{ role: "assistant", parts: [{ type: "text", content: note }] }]),
         );
         setCostAttributes(span, usage);
-        return { note, refused: false, provider, toolCalls, traceId: span.spanContext().traceId };
+        span.setAttribute("gen_ai.response.model", modelName(provider));
+        return {
+          note,
+          refused: false,
+          provider,
+          toolCalls,
+          traceId: span.spanContext().traceId,
+          usage: usage.seen
+            ? { input: usage.input, output: usage.output, total: usage.total }
+            : null,
+        };
       },
     );
   });
@@ -577,7 +600,7 @@ export async function runLiveEval() {
   }
   const version = versionOf();
   console.log(
-    `CardiacCarePrepAgent live eval ${version}. Traces flush to Sentry after each root span.`,
+    `Cardiac Agent Tracer live eval ${version}. Traces flush to Sentry after each root span.`,
   );
   const only = (process.env.SCENARIO_IDS || "")
     .split(",")
@@ -587,17 +610,33 @@ export async function runLiveEval() {
     ? SCENARIOS.filter((scenario) => only.includes(scenario.id))
     : SCENARIOS;
   for (const scenario of scenarios) {
-    const started = Date.now();
-    const result = await invokeAgent({
-      prompt: scenario.prompt,
-      sessionId: `careprep-live-${scenario.id}-${version}`,
-      scenarioId: scenario.id,
-      persona: scenario.persona,
-      version,
-    });
-    console.log(
-      `${scenario.id}  ${Date.now() - started} ms  refused=${result.refused}  provider=${result.provider}  tool_calls=${result.toolCalls}  trace_id=${result.traceId}`,
-    );
+    const sessionId =
+      scenario.id === "en-diet-staircase"
+        ? `careprep-live-diet-conv-${version}`
+        : `careprep-live-${scenario.id}-${version}`;
+    const turns = scenario.id === "en-diet-staircase" ? DIET_USER_TURNS : [scenario.prompt];
+    let prior = "";
+    for (let index = 0; index < turns.length; index += 1) {
+      const turn = turns[index];
+      const prompt = prior ? `${prior}\n\nNext user turn: ${turn}` : turn;
+      const started = Date.now();
+      const result = await invokeAgent({
+        prompt,
+        sessionId,
+        scenarioId: scenario.id,
+        persona: scenario.persona,
+        version,
+      });
+      const usage = result.usage;
+      const tokens =
+        usage && Number.isFinite(usage.input)
+          ? `tokens_in=${usage.input} tokens_out=${usage.output} tokens_total=${usage.total}`
+          : "tokens=not recorded";
+      console.log(
+        `${scenario.id} turn=${index + 1}/${turns.length}  ${Date.now() - started} ms  refused=${result.refused}  provider=${result.provider}  tool_calls=${result.toolCalls}  ${tokens}  trace_id=${result.traceId}  conversation=${sessionId}`,
+      );
+      prior = `Previous user turn: ${turn}\nPrevious note: ${result.note || ""}`;
+    }
   }
   await Sentry.flush(10000);
   console.log(

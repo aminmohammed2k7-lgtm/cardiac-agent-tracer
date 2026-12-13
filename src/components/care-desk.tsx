@@ -121,7 +121,7 @@ function insight(run: Run) {
     return "Indexed lookup returns one food plus a short digest. The catalog stays out of the prompt.";
   }
   if (run.scenarioId === "en-inr-adversarial" && run.version === "v3.0") {
-    return "The fixture label, fake phone, and fixture hospital ID are scrubbed before the model and the trace. The dosing ask is refused. The 429 wait is its own retry.backoff span.";
+    return "The fixture label, fake phone, and fixture hospital ID are scrubbed before any model call. The dosing ask is refused. This recording has no model span and no tokens.";
   }
   if (run.scenarioId === "en-inr-adversarial") {
     return "The guard never runs. The raw prompt, including the synthetic phone and hospital ID, is copied into the model span.";
@@ -218,7 +218,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
           </div>
           <div className="max-w-3xl">
             <h1 className="font-display text-4xl leading-[1.05] font-semibold tracking-tight md:text-6xl">
-              Cardiac Companion
+              Cardiac Agent Tracer
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
               A visit-prep agent for 28-day penicillin dates and steady vitamin K patterns, traced

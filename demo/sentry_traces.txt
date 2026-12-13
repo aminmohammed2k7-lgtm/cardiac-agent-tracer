@@ -9,7 +9,10 @@ Regenerate all 24 live scenarios with one command:
   for v in v1.0 v2.0 v3.0; do AGENT_VERSION=$v npm run demo; done
 
 That needs SENTRY_DSN and GEMINI_API_KEY in .env. GROQ_API_KEY is optional.
-One scenario only: SCENARIO_IDS=en-diet-staircase AGENT_VERSION=v1.0 npm run demo
+A keyed run prints tokens_in, tokens_out, and tokens_total from invokeAgent().
+Those lines are not copied here. Live tokens stay "not recorded" until that run exists.
+en-diet-staircase uses one conversation id, careprep-live-diet-conv-<version>, across four user turns.
+Do not fill pending rows with estimates.
 
 v1.0
   en-meskerem-bpg       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded

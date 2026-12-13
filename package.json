@@ -20,6 +20,7 @@
     "demo": "node src/eval.mjs",
     "bench": "node src/bench.mjs",
     "eval": "node src/bench.mjs",
+    "build:replay": "node src/bench.mjs",
     "desk": "node src/server.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."

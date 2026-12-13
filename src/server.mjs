@@ -75,6 +75,6 @@ if (runningAsCli()) {
   });
   const port = Number(process.env.PORT || 8787);
   app.listen(port, "0.0.0.0", () => {
-    console.log(`Cardiac Companion desk listening on ${port} (dry-run)`);
+    console.log(`Cardiac Agent Tracer desk listening on ${port} (dry-run)`);
   });
 }

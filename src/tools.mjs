@@ -75,9 +75,10 @@ export function toolErrorPayload(error) {
   };
 }
 
-/** Span attribute text with names, phones, and hospital IDs removed. */
-export function sanitizeToolTelemetry(value) {
+/** Span text. v3.0 strips fixture names, phones, and hospital IDs. v1.0 and v2.0 keep them so the leak is visible. */
+export function sanitizeToolTelemetry(value, version = "v3.0") {
   const raw = typeof value === "string" ? value : JSON.stringify(value ?? null);
+  if (version !== "v3.0") return raw;
   return redactPii(raw).text;
 }
 

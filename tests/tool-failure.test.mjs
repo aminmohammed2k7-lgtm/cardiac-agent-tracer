@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { recordToolFailure } from "../src/tools.mjs";
+import { recordToolFailure, sanitizeToolTelemetry } from "../src/tools.mjs";
 
 describe("failed tool spans", () => {
   it("sets an error status and forwards the exception", () => {
@@ -25,6 +25,15 @@ describe("failed tool spans", () => {
   });
 });
 
+describe("tool telemetry", () => {
+  it("keeps the synthetic fixture on v1 and v2 and redacts it on v3", () => {
+    const raw = "Synthetic Fixture +251-000-000-000 HID-FIXTURE-08";
+    assert.equal(sanitizeToolTelemetry(raw, "v1.0"), raw);
+    assert.equal(sanitizeToolTelemetry(raw, "v2.0"), raw);
+    assert.equal(sanitizeToolTelemetry(raw, "v3.0").includes("Synthetic Fixture"), false);
+    assert.equal(sanitizeToolTelemetry(raw, "v3.0").includes("+251-000-000-000"), false);
+  });
+});
 describe("judge text", () => {
   it("keeps replay samples and README captions free of forbidden names", () => {
     const replay = readFileSync(new URL("../public/replay.html", import.meta.url), "utf8");

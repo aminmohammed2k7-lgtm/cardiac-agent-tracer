@@ -10,7 +10,7 @@
     "outputUsdPerMillion": 2.5,
     "cachedInputUsdPerMillion": 0.03
   },
-  "costNote": "Estimate only. Priced as Gemini gemini-3.5-flash-lite at $0.30 per 1M input tokens and $2.50 per 1M output tokens. Cached input is $0.03 per 1M, but cached tokens were not recorded, so that rate was not applied.",
+  "costNote": "Estimate only. Gemini USD uses gemini-3.5-flash-lite at $0.30 per 1M input tokens and $2.50 per 1M output tokens. Groq USD is a separate column on the same token counts: openai/gpt-oss-120b at $0.15 per 1M input and $0.75 per 1M output. Cached tokens were not recorded, so the $0.03 cached rate was not applied.",
   "versions": [
     {
       "version": "v1.0",
@@ -23,7 +23,8 @@
       "inputTokens": 47009,
       "outputTokens": 605,
       "cachedTokens": "not recorded",
-      "estimatedUsd": 0.0156152
+      "estimatedUsd": 0.0156152,
+      "groqEstimatedUsd": 0.0075051
     },
     {
       "version": "v2.0",
@@ -36,20 +37,22 @@
       "inputTokens": 3522,
       "outputTokens": 794,
       "cachedTokens": "not recorded",
-      "estimatedUsd": 0.0030416
+      "estimatedUsd": 0.0030416,
+      "groqEstimatedUsd": 0.0011238
     },
     {
       "version": "v3.0",
       "scenarioCount": 8,
       "medianDurationMs": 261,
-      "p95DurationMs": 1014,
-      "meanSpanCount": 5.125,
+      "p95DurationMs": 1058,
+      "meanSpanCount": 5,
       "toolErrorRate": 0.0625,
       "silentToolFailures": 0,
-      "inputTokens": 3878,
-      "outputTokens": 752,
+      "inputTokens": 3521,
+      "outputTokens": 720,
       "cachedTokens": "not recorded",
-      "estimatedUsd": 0.0030434
+      "estimatedUsd": 0.0028563,
+      "groqEstimatedUsd": 0.00106815
     }
   ]
 }

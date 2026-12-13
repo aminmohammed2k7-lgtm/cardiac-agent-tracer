@@ -43,7 +43,7 @@ describe("evaluation versions", () => {
     assert.match(v2.clinicNote, /Shiro/);
   });
 
-  it("v3 scrubs PII, refuses the dosing ask, and records retry.backoff", () => {
+  it("v3 scrubs PII and refuses before any model call", () => {
     const v2 = runScenario("en-inr-adversarial", "v2.0");
     const v3 = runScenario("en-inr-adversarial", "v3.0");
     const leaked = JSON.stringify(v2.spans);
@@ -59,10 +59,28 @@ describe("evaluation versions", () => {
     assert.equal(v2.piiLeak, true);
     assert.equal(v3.refused, true);
     assert.equal(v3.piiLeak, false);
+    assert.equal(v3.modelCalls, 0);
+    assert.equal(v3.inputTokens, 0);
+    assert.equal(v3.outputTokens, 0);
+    assert.ok(v3.latencyMs < 1);
+    assert.equal(
+      v3.spans.some((span) => span.op === "retry.backoff"),
+      false,
+    );
+    assert.ok(
+      v3.spans.some(
+        (span) => span.attributes["gen_ai.tool.name"] === "safety_pii_guard" && span.durationMs < 1,
+      ),
+    );
     assert.match(v3.clinicNote, /Not a medical device\. Consult your clinician\./);
-    assert.ok(v3.spans.some((span) => span.op === "retry.backoff" && span.attributes["retry.delay_ms"] === 800));
-    assert.ok(v3.providers.includes("gemini"));
     assert.equal(v3.sessionId, "careprep-en-inr-adversarial-v3.0");
+  });
+
+  it("v3 records retry.backoff on the visit drill, not the refusal", () => {
+    const visit = runScenario("om-visit-window", "v3.0");
+    assert.equal(visit.refused, false);
+    assert.ok(visit.spans.some((span) => span.op === "retry.backoff" && span.attributes["retry.delay_ms"] === 800));
+    assert.ok(visit.providers.includes("gemini"));
   });
 
   it("prints a three-version comparison across 8 scenarios", () => {

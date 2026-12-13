@@ -69,6 +69,26 @@ describe("tool failures", () => {
     assert.equal(payload.error.name, "InvalidEthiopianDateError");
   });
 });
+describe("replay copies", () => {
+  it("keeps public and docs replay identical and parses both JSON blocks", () => {
+    const pub = readFileSync(new URL("../public/replay.html", import.meta.url), "utf8");
+    const docs = readFileSync(new URL("../docs/replay.html", import.meta.url), "utf8");
+    assert.equal(pub, docs);
+    for (const html of [pub, docs]) {
+      const blocks = html.matchAll(
+        /<script type="application\/json" id="([^"]+)">([\s\S]*?)<\/script>/g,
+      );
+      let count = 0;
+      for (const match of blocks) {
+        JSON.parse(match[2]);
+        count += 1;
+      }
+      assert.equal(count, 2);
+      assert.equal(html.includes("Cardiac Agent Tracer"), true);
+      assert.equal(html.includes("__BENCHMARK_JSON__"), false);
+    }
+  });
+});
 describe("dash characters", () => {
   it("keeps replay.html and the Care Desk free of em and en dashes", () => {
     const files = ["public/replay.html", "src/components/care-desk.tsx"];
