@@ -209,6 +209,12 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
             <HeartPulse className="size-4" aria-hidden="true" />
             <span>Care-prep desk</span>
             <span className="tracking-normal text-muted normal-case">Synthetic drill</span>
+            <a
+              href="/replay.html"
+              className="min-h-11 tracking-normal text-leaf normal-case underline decoration-leaf underline-offset-4"
+            >
+              Open Replay Console
+            </a>
           </div>
           <div className="max-w-3xl">
             <h1 className="font-display text-4xl leading-[1.05] font-semibold tracking-tight md:text-6xl">

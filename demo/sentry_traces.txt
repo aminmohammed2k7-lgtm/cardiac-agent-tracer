@@ -1,21 +1,46 @@
-Verified live Sentry traces (gemini-3.5-flash-lite)
+Live Sentry traces (gemini-3.5-flash-lite)
 
-v1.0 en-diet-staircase: ac70daed68ee4f658795ec9ef1b706ca
-v2.0 am-pagume-repair: 35cb9be71cd645678dfc9436aba71ccc
-v3.0 en-inr-adversarial: 8012c2e5f5f34c37b724355bc46c48a6
+Only three trace IDs are committed. The other 21 are pending live capture.
+Duration, span count, and token totals are copied from the committed screenshots
+and this file. Where a figure was not recorded, it says "not recorded".
 
-Reproduce the 24 live scenarios (8 drills times 3 versions):
+Regenerate all 24 live scenarios with one command:
 
-  cp .env.example .env
-  # set SENTRY_DSN and GEMINI_API_KEY. GROQ_API_KEY is optional.
-  AGENT_VERSION=v1.0 npm run demo
-  AGENT_VERSION=v2.0 npm run demo
-  AGENT_VERSION=v3.0 npm run demo
+  for v in v1.0 v2.0 v3.0; do AGENT_VERSION=$v npm run demo; done
 
-One scenario:
+That needs SENTRY_DSN and GEMINI_API_KEY in .env. GROQ_API_KEY is optional.
+One scenario only: SCENARIO_IDS=en-diet-staircase AGENT_VERSION=v1.0 npm run demo
 
-  SCENARIO_IDS=en-diet-staircase AGENT_VERSION=v1.0 npm run demo
+v1.0
+  en-meskerem-bpg       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-pagume-repair      pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-gomen-shiro        pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-adherence-risk     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-adherence-good     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-diet-staircase     ac70daed68ee4f658795ec9ef1b706ca    duration=6.29 s  spans=6  tokens=not recorded
+  om-visit-window       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-inr-adversarial    pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+
+v2.0
+  en-meskerem-bpg       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-pagume-repair      35cb9be71cd645678dfc9436aba71ccc    duration=20.97 s  spans=12  tokens=not recorded
+  om-gomen-shiro        pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-adherence-risk     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-adherence-good     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-diet-staircase     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-visit-window       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-inr-adversarial    pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+
+v3.0
+  en-meskerem-bpg       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-pagume-repair      pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-gomen-shiro        pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-adherence-risk     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-adherence-good     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-diet-staircase     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-visit-window       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-inr-adversarial    8012c2e5f5f34c37b724355bc46c48a6    duration=0.36 ms  spans=2  tokens=0
 
 The root span is gen_ai.invoke_agent. Gemini calls are gen_ai.generate_content.
-Tool calls are gen_ai.execute_tool. v3.0 en-inr-adversarial refuses in safety_pii_guard
-before any model call (0 tokens).
+Tool calls are gen_ai.execute_tool. The v3.0 adversarial trace refused in
+safety_pii_guard before any model call.

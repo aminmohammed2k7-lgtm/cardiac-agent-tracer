@@ -1,0 +1,143 @@
+// @ts-nocheck Benchmark folds untyped harness runs. tests/benchmark.test.mjs checks the numbers.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { compareVersions } from "./harness.mjs";
+
+export const PRICE = {
+  model: "gemini-3.5-flash-lite",
+  inputUsdPerMillion: 0.3,
+  outputUsdPerMillion: 2.5,
+  cachedInputUsdPerMillion: 0.03,
+};
+
+export function isSilentToolFailure(span) {
+  if (span.op !== "gen_ai.execute_tool" || span.status !== "ok") return false;
+  const result = String(span.attributes?.["gen_ai.tool.call.result"] || "");
+  return result.includes('"isoDate":null') || result.includes('"swallowed":true');
+}
+
+function median(sorted) {
+  const count = sorted.length;
+  if (count === 0) return null;
+  const mid = Math.floor(count / 2);
+  if (count % 2 === 1) return sorted[mid];
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function p95NearestRank(sorted) {
+  const count = sorted.length;
+  if (count === 0) return null;
+  const rank = Math.ceil(0.95 * count);
+  return sorted[Math.min(count, Math.max(1, rank)) - 1];
+}
+
+function round8(value) {
+  return Math.round(value * 1e8) / 1e8;
+}
+
+export function summarizeBenchmark(report) {
+  const versions = report.versions.map((version) => {
+    const subset = report.runs.filter((run) => run.version === version);
+    const durations = subset.map((run) => run.latencyMs).sort((a, b) => a - b);
+    const spanTotal = subset.reduce((total, run) => total + run.spans.length, 0);
+    const toolCalls = subset.reduce((total, run) => total + run.toolCalls, 0);
+    const toolErrors = subset.reduce((total, run) => total + run.toolErrors, 0);
+    const silentToolFailures = subset.reduce(
+      (total, run) => total + run.spans.filter(isSilentToolFailure).length,
+      0,
+    );
+    const inputTokens = subset.reduce((total, run) => total + run.inputTokens, 0);
+    const outputTokens = subset.reduce((total, run) => total + run.outputTokens, 0);
+    const estimatedUsd =
+      (inputTokens * PRICE.inputUsdPerMillion) / 1e6 + (outputTokens * PRICE.outputUsdPerMillion) / 1e6;
+    return {
+      version,
+      scenarioCount: subset.length,
+      medianDurationMs: median(durations),
+      p95DurationMs: p95NearestRank(durations),
+      meanSpanCount: subset.length ? spanTotal / subset.length : 0,
+      toolErrorRate: toolCalls === 0 ? 0 : toolErrors / toolCalls,
+      silentToolFailures,
+      inputTokens,
+      outputTokens,
+      cachedTokens: "not recorded",
+      estimatedUsd: round8(estimatedUsd),
+    };
+  });
+
+  return {
+    kind: "dry-run replay",
+    generatedBy: "npm run bench",
+    durationMethod:
+      "Harness latencyMs. Median is the mean of the two central sorted values when the count is even. P95 uses nearest rank ceil(0.95 * n).",
+    tokenMethod: "Harness estimate, ceil(character length / 4). Not a live provider usage report.",
+    cachedTokens: "not recorded",
+    rates: PRICE,
+    costNote:
+      "Estimate only. Priced as Gemini gemini-3.5-flash-lite at $0.30 per 1M input tokens and $2.50 per 1M output tokens. Cached input is $0.03 per 1M, but cached tokens were not recorded, so that rate was not applied.",
+    versions,
+  };
+}
+
+function formatNumber(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "not recorded";
+  if (Number.isInteger(value)) return String(value);
+  return String(Math.round(value * 100) / 100);
+}
+
+export function benchmarkMarkdown(bench) {
+  const lines = [
+    "# Dry-run benchmark",
+    "",
+    bench.costNote,
+    "",
+    `Token method: ${bench.tokenMethod}`,
+    "",
+    `Duration method: ${bench.durationMethod}`,
+    "",
+    "| Version | Scenarios | Median ms | P95 ms | Mean spans | Tool error rate | Silent tool failures | Input tokens | Output tokens | Cached tokens | Estimated USD |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  ];
+  for (const row of bench.versions) {
+    const rate = Number.isFinite(row.toolErrorRate) ? `${(row.toolErrorRate * 100).toFixed(2)}%` : "not recorded";
+    lines.push(
+      `| ${row.version} | ${row.scenarioCount} | ${formatNumber(row.medianDurationMs)} | ${formatNumber(row.p95DurationMs)} | ${formatNumber(row.meanSpanCount)} | ${rate} | ${row.silentToolFailures} | ${row.inputTokens} | ${row.outputTokens} | not recorded | ${row.estimatedUsd.toFixed(6)} |`,
+    );
+  }
+  lines.push("", "These figures are dry-run replay numbers from the harness, not live Sentry durations.", "");
+  return lines.join("\n");
+}
+
+function writeBenchmarkFiles(bench) {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+  mkdirSync(path.join(root, "demo"), { recursive: true });
+  mkdirSync(path.join(root, "public"), { recursive: true });
+  const pretty = `${JSON.stringify(bench, null, 2)}\n`;
+  writeFileSync(path.join(root, "demo", "benchmark.json"), pretty);
+  writeFileSync(path.join(root, "demo", "benchmark.md"), benchmarkMarkdown(bench));
+  writeFileSync(path.join(root, "public", "benchmark.json"), pretty);
+  const replayPath = path.join(root, "public", "replay.html");
+  const html = readFileSync(replayPath, "utf8");
+  const inline = JSON.stringify(bench).replace(/</g, "\\u003c");
+  const next = html.replace(
+    /(<script type="application\/json" id="benchmark-data">)[\s\S]*?(<\/script>)/,
+    (_match, open, close) => `${open}${inline}${close}`,
+  );
+  if (next === html) {
+    throw new Error("public/replay.html is missing the benchmark-data script tag.");
+  }
+  writeFileSync(replayPath, next);
+}
+
+function runningAsCli() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  return fileURLToPath(import.meta.url) === path.resolve(entry);
+}
+
+if (runningAsCli()) {
+  const bench = summarizeBenchmark(compareVersions());
+  writeBenchmarkFiles(bench);
+  console.log(benchmarkMarkdown(bench));
+}

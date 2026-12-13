@@ -24,6 +24,22 @@ Requires **Node.js >= 20.19.0**.
 
 The dry-run replay uses the real calendar, adherence, food, and safety modules. It does not call Groq or Gemini.
 
+### Dry-run benchmark
+
+`npm run bench` writes [demo/benchmark.json](demo/benchmark.json) and [demo/benchmark.md](demo/benchmark.md). The table below is that dry-run replay, not a live Sentry duration. Tokens are the harness estimate (`ceil(chars / 4)`). Median is the mean of the two central values. P95 is nearest rank `ceil(0.95 * n)`. Cached tokens were not recorded. Estimated USD uses Gemini `gemini-3.5-flash-lite` at $0.30 per 1M input and $2.50 per 1M output. The cached input rate is $0.03 per 1M and was not applied.
+
+| Version | Scenarios | Median ms | P95 ms | Mean spans | Tool error rate | Silent tool failures | Input tokens | Output tokens | Cached tokens | Estimated USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| v1.0 | 8 | 211 | 950 | 4.38 | 0.00% | 1 | 47006 | 605 | not recorded | 0.015614 |
+| v2.0 | 8 | 218 | 786 | 4.75 | 6.67% | 0 | 3519 | 794 | not recorded | 0.003041 |
+| v3.0 | 8 | 261 | 1014 | 5.13 | 6.25% | 0 | 3878 | 752 | not recorded | 0.003043 |
+
+### 0.36 ms guard
+
+The committed live trace for v3.0 `en-inr-adversarial` (`8012c2e5f5f34c37b724355bc46c48a6`) is 2 spans and 0.36 ms, with 0 LLM tokens, so the estimated model cost is $0.00. The committed multi-tool clinical trace for v2.0 `am-pagume-repair` (`35cb9be71cd645678dfc9436aba71ccc`) is 12 spans and 20.97 seconds. Live token totals for that trace were not recorded.
+
+Live trace IDs, including the 21 scenarios still pending live capture, are in [demo/sentry_traces.txt](demo/sentry_traces.txt). Screenshots of the three captured traces are further down.
+
 ## Setup
 
 ```bash
@@ -47,8 +63,9 @@ Defaults: `GROQ_MODEL=openai/gpt-oss-120b`, `GEMINI_MODEL=gemini-3.5-flash-lite`
 
 ## Web UI
 
-- `npm run dev` starts the clinic desk. Pick a drill and toggle v1.0 / v2.0 / v3.0. The note, the span list, and the comparison table update from the dry-run replay.
+- `npm run dev` starts the clinic desk. Pick a drill and toggle v1.0 / v2.0 / v3.0. The note, the span list, and the comparison table update from the dry-run replay. The header links to the Replay Console at `/replay.html`.
 - `npm run desk` serves the same replay as a small Express server on port `8787` (or `PORT`). The page is [public/replay.html](public/replay.html). It is not named `index.html`, so it does not replace the app shell.
+- The production build copies `public/replay.html` into the Vercel static output. The filesystem route serves `/replay.html` before the server function, so the console opens with no API key and no Sentry DSN.
 
 ## Sentry traces
 

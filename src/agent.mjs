@@ -253,7 +253,7 @@ async function callGemini(messages) {
         .filter((part) => part.text && !part.thought)
         .map((part) => part.text)
         .join("");
-      return { parts, functionCalls, text };
+      return { parts, functionCalls, text, usage: usageOfGemini(response) };
     } catch (error) {
       lastGeminiCallAt = Date.now();
       if (!is429(error) || attempt >= GEMINI_MAX_RETRIES) throw error;
@@ -277,36 +277,32 @@ function geminiToMessage(result) {
   return message;
 }
 
+async function geminiTurn(messages) {
+  const result = await callGemini(messages);
+  return { provider: "gemini", message: geminiToMessage(result), usage: result.usage };
+}
+
 async function callModel(messages, version) {
   const canGroq = Boolean(process.env.GROQ_API_KEY);
   const canGemini = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
   if (canGroq) {
     try {
       const completion = await callGroq(messages);
-      return { provider: "groq", completion };
+      return { provider: "groq", completion, usage: usageOfGroq(completion) };
     } catch (error) {
       if (is429(error) && version === "v3.0") {
         const delayMs = 800;
         await backoffSpan(delayMs, 1);
-        if (canGemini) {
-          const message = geminiToMessage(await callGemini(messages));
-          return { provider: "gemini", message };
-        }
+        if (canGemini) return geminiTurn(messages);
         await backoffSpan(Math.min(delayMs * 2, 2000), 2);
         const completion = await callGroq(messages);
-        return { provider: "groq", completion };
+        return { provider: "groq", completion, usage: usageOfGroq(completion) };
       }
-      if (canGemini) {
-        const message = geminiToMessage(await callGemini(messages));
-        return { provider: "gemini", message };
-      }
+      if (canGemini) return geminiTurn(messages);
       throw error;
     }
   }
-  if (canGemini) {
-    const message = geminiToMessage(await callGemini(messages));
-    return { provider: "gemini", message };
-  }
+  if (canGemini) return geminiTurn(messages);
   throw new Error("Set GROQ_API_KEY or GEMINI_API_KEY, or run npm run demo -- --dry-run.");
 }
 
@@ -319,6 +315,53 @@ function providerName(provider) {
   if (provider === "gemini") return "google_genai";
   if (provider === "groq") return "groq";
   return provider || "none";
+}
+
+function finiteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function usageOfGroq(completion) {
+  const usage = completion?.usage;
+  if (!usage) return null;
+  const input = finiteNumber(usage.prompt_tokens);
+  const output = finiteNumber(usage.completion_tokens);
+  if (input === null || output === null) return null;
+  // completion_tokens already includes reasoning tokens. Do not add reasoning_tokens again.
+  const reported = finiteNumber(usage.total_tokens);
+  return { input, output, total: reported === null ? input + output : reported };
+}
+
+function usageOfGemini(response) {
+  const usage = response?.usageMetadata;
+  if (!usage) return null;
+  const input = finiteNumber(usage.promptTokenCount);
+  const candidates = finiteNumber(usage.candidatesTokenCount);
+  const thoughts = finiteNumber(usage.thoughtsTokenCount) ?? 0;
+  const reported = finiteNumber(usage.totalTokenCount);
+  if (input === null && reported === null) return null;
+  const inputTokens = input ?? 0;
+  // totalTokenCount already includes thoughts. Subtract input once instead of adding thoughts again.
+  const output = reported === null ? (candidates ?? 0) + thoughts : Math.max(0, reported - inputTokens);
+  const total = reported === null ? inputTokens + output : reported;
+  return { input: inputTokens, output, total };
+}
+
+function addUsage(sum, next) {
+  if (!next) return sum;
+  return {
+    input: sum.input + next.input,
+    output: sum.output + next.output,
+    total: sum.total + next.total,
+    seen: true,
+  };
+}
+
+function setCostAttributes(span, usage) {
+  if (!usage?.seen) return;
+  span.setAttribute("gen_ai.cost.input_tokens", usage.input);
+  span.setAttribute("gen_ai.cost.output_tokens", usage.output);
+  span.setAttribute("gen_ai.cost.total_tokens", usage.total);
 }
 
 function modelName(provider) {
@@ -400,6 +443,9 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
               // No generate_content span on this path, so these zeros are not stacked on auto-instrumented tokens.
               "gen_ai.usage.input_tokens": 0,
               "gen_ai.usage.output_tokens": 0,
+              "gen_ai.cost.input_tokens": 0,
+              "gen_ai.cost.output_tokens": 0,
+              "gen_ai.cost.total_tokens": 0,
             },
           },
           async (span) => {
@@ -445,10 +491,12 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
         let provider = configuredTrace().provider === "google_genai" ? "gemini" : "groq";
         let toolCalls = 0;
         let closed = false;
+        let usage = { input: 0, output: 0, total: 0, seen: false };
         const maxTurns = 4;
         for (let turn = 0; turn < maxTurns; turn += 1) {
           const response = await callModel(messages, release);
           provider = response.provider;
+          usage = addUsage(usage, response.usage);
           const system = providerName(provider);
           span.setAttribute("gen_ai.provider.name", system);
           span.setAttribute("gen_ai.system", system);
@@ -486,6 +534,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
           "gen_ai.output.messages",
           JSON.stringify([{ role: "assistant", parts: [{ type: "text", content: note }] }]),
         );
+        setCostAttributes(span, usage);
         return { note, refused: false, provider, toolCalls, traceId: span.spanContext().traceId };
       },
     );
