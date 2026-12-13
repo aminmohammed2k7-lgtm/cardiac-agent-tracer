@@ -80,3 +80,15 @@ export function sanitizeToolTelemetry(value) {
   const raw = typeof value === "string" ? value : JSON.stringify(value ?? null);
   return redactPii(raw).text;
 }
+
+/** Mark a failed tool span and report it. `capture` is `Sentry.captureException` on the live path. */
+export function recordToolFailure(span, error, capture) {
+  if (span && typeof span.setStatus === "function") {
+    span.setStatus({ code: 2, message: "internal_error" });
+  }
+  if (span && typeof span.setAttribute === "function") {
+    span.setAttribute("error.type", error?.name || "Error");
+  }
+  if (typeof capture === "function") capture(error);
+  return toolErrorPayload(error);
+}

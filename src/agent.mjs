@@ -2,7 +2,7 @@ import "./instrument.mjs";
 import Groq from "groq-sdk";
 import { Sentry, sentryRelease, transportStats } from "./instrument.mjs";
 import { assessPrompt } from "../packages/core-tools/safety-pii-guard.mjs";
-import { AGENT_NAME, executeTool, sanitizeToolTelemetry, toolErrorPayload } from "./tools.mjs";
+import { AGENT_NAME, executeTool, recordToolFailure, sanitizeToolTelemetry } from "./tools.mjs";
 import { SCENARIOS } from "./harness.mjs";
 
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
@@ -414,9 +414,7 @@ async function tracedTool(toolName, args, version) {
         span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(result));
         return result;
       } catch (error) {
-        span.setStatus({ code: 2, message: "internal_error" });
-        span.setAttribute("error.type", error?.name || "Error");
-        const payload = toolErrorPayload(error);
+        const payload = recordToolFailure(span, error, (err) => Sentry.captureException(err));
         span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(payload));
         return payload;
       }

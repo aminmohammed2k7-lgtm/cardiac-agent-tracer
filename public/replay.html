@@ -221,6 +221,7 @@
         <div class="section-head">
           <h2>This drill, three recordings</h2>
           <p id="drill-title" class="muted"></p>
+          <p id="live-trace" class="muted"></p>
         </div>
         <div id="versions" class="grid-3"></div>
       </section>
@@ -456,6 +457,22 @@
         }
 
         document.querySelector("#drill-title").textContent = scenario.title;
+        const traceRow = TRACES.find((row) => row[0] === state.version && row[1] === scenario.id);
+        const liveTrace = document.querySelector("#live-trace");
+        if (traceRow) {
+          liveTrace.textContent =
+            "Live trace ID: " +
+            traceRow[2] +
+            ". Duration " +
+            traceRow[3] +
+            ". Spans " +
+            traceRow[4] +
+            ". Tokens " +
+            traceRow[5] +
+            ".";
+        } else {
+          liveTrace.textContent = "Live trace ID: not recorded.";
+        }
         const versions = document.querySelector("#versions");
         versions.replaceChildren();
         state.report.versions.forEach((version, index) => {

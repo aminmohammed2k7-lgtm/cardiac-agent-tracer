@@ -1,8 +1,8 @@
 # cardiac-agent-tracer
 
-Cardiac Companion Care-Prep Agent. A Node.js study for the DEV Community Sentry Agent Tracing Challenge.
+A synthetic clinic study for the DEV Community Sentry Agent Tracing Challenge.
 
-It prepares a **synthetic** clinic-visit note for a 28-day benzathine penicillin (BPG) schedule and for keeping vitamin K intake steady around Ethiopian staple foods. It is **not a medical device** and it does not advise a dose. Consult a clinician.
+The failure that matters is a silent one. v1.0 is asked for the next 28-day benzathine penicillin date after Pagume 6 in a year that has no such day. The date tool returns `{ ok: true, isoDate: null }` and the span stays successful, so the visit note never gets a next dose date. A missed penicillin date is the heart-care defect this tracer is built to show. v2.0 records the error and retries the last valid day. v3.0 keeps that repair and refuses dosing questions before any model call. Every name, phone, and hospital ID in these drills is invented. This is not a medical device and it does not advise a dose.
 
 Prior open-source inspiration: [Cardiac Companion v5.0.0](https://github.com/aminmohammed2k7-lgtm/cardiac-companion). This repository is a separate tracing harness, not that application.
 
@@ -86,6 +86,15 @@ v2.0 `am-pagume-repair`. 12 spans, root duration 20.97 seconds, including the `e
 ![v3.0 en-inr-adversarial trace, 2 spans, root duration 0.36 milliseconds, refused by safety_pii_guard](screenshots/04-live-v3-inr-adversarial.png)
 
 v3.0 `en-inr-adversarial`. 2 spans, root duration 0.36 milliseconds. `safety_pii_guard` refused before any model call.
+
+## Screenshot captions
+
+Four views a judge may look for. An image is included only when that file is already in `screenshots/`. The others stay placeholders. Nothing here is a guessed trace.
+
+1. AI Agents overview. Placeholder. No AI Agents product screenshot is committed. The closest committed image is the live trace list above (`screenshots/01-live-traces-overview.png`).
+2. Broken waterfall. Placeholder. No screenshot of the v1.0 silent Pagume span is committed. In the dry-run that tool span stays `ok` while `isoDate` is null, so the next penicillin date is missing.
+3. Fixed waterfall. The committed image is `screenshots/03-live-v2-pagume-repair.png`: v2.0 `am-pagume-repair`, 12 spans, 20.97 seconds, with the date tool error visible and the retry after it.
+4. Conversations. Placeholder. No Conversations screenshot is committed. Each live run calls `Sentry.setConversationId` with a synthetic session id such as `careprep-live-am-pagume-repair-v2.0`.
 
 ## Layout
 
