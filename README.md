@@ -1,5 +1,24 @@
 # cardiac-agent-tracer
 
+Open the keyless Replay Console: [https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html). No API key and no Sentry DSN. The same page is in [public/replay.html](public/replay.html).
+
+## Dry-run numbers
+
+These figures are copied from [demo/benchmark.json](demo/benchmark.json), produced by `npm run eval` (the same command as `npm run bench`). They are dry-run replay timings, not live Sentry durations. Tokens are the harness estimate, `ceil(chars / 4)`. Estimated USD uses Gemini `gemini-3.5-flash-lite` at $0.30 per 1M input tokens and $2.50 per 1M output tokens. Cached tokens were not recorded, so the $0.03 cached rate was not applied.
+
+| Version | Median ms | P95 ms | Input tokens | Output tokens | Estimated USD |
+| --- | --- | --- | --- | --- | --- |
+| v1.0 | 211 | 950 | 47009 | 605 | 0.015615 |
+| v2.0 | 218 | 786 | 3522 | 794 | 0.003042 |
+| v3.0 | 261 | 1014 | 3878 | 752 | 0.003043 |
+
+Reproduce it with no keys:
+
+```bash
+npm install
+npm run eval
+```
+
 A synthetic clinic study for the DEV Community Sentry Agent Tracing Challenge.
 
 The failure that matters is a silent one. v1.0 is asked for the next 28-day benzathine penicillin date after Pagume 6 in a year that has no such day. The date tool returns `{ ok: true, isoDate: null }` and the span stays successful, so the visit note never gets a next dose date. A missed penicillin date is the heart-care defect this tracer is built to show. v2.0 records the error and retries the last valid day. v3.0 keeps that repair and refuses dosing questions before any model call. Every name, phone, and hospital ID in these drills is invented. This is not a medical device and it does not advise a dose.

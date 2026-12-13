@@ -343,7 +343,20 @@
       ];
       const state = { version: "v1.0", scenarioId: "am-pagume-repair", report: null };
       const status = document.querySelector("#status");
-      const embedded = JSON.parse(document.querySelector("#replay-snapshot").textContent);
+      if (status) status.setAttribute("role", "status");
+
+      function readEmbedded(selector) {
+        const node = document.querySelector(selector);
+        if (!node || !node.textContent) return null;
+        try {
+          const value = JSON.parse(node.textContent);
+          return value && typeof value === "object" ? value : null;
+        } catch {
+          return null;
+        }
+      }
+
+      const embedded = readEmbedded("#replay-snapshot");
 
       function formatInt(value) {
         return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -434,8 +447,24 @@
       }
 
       function paint() {
+        if (!state.report || !Array.isArray(state.report.runs) || state.report.runs.length === 0) {
+          if (status) status.textContent = "No drills in this replay.";
+          const waterfall = document.querySelector("#waterfall");
+          if (waterfall) {
+            waterfall.replaceChildren();
+            const empty = document.createElement("p");
+            empty.className = "muted";
+            empty.textContent = "No spans to draw.";
+            waterfall.appendChild(empty);
+          }
+          return;
+        }
         const list = scenarios();
         const scenario = list.find((item) => item.id === state.scenarioId) || list[0];
+        if (!scenario) {
+          if (status) status.textContent = "No drills in this replay.";
+          return;
+        }
         state.scenarioId = scenario.id;
         const peers = runsFor(scenario.id);
         const run = current();
@@ -579,7 +608,17 @@
 
         const waterfall = document.querySelector("#waterfall");
         waterfall.replaceChildren();
-        if (run) {
+        if (!run) {
+          const empty = document.createElement("p");
+          empty.className = "muted";
+          empty.textContent = "No replay for this version.";
+          waterfall.appendChild(empty);
+        } else if (!run.spans || run.spans.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "muted";
+          empty.textContent = "This recording has no spans.";
+          waterfall.appendChild(empty);
+        } else if (run) {
           const total = Math.max(run.latencyMs, ...run.spans.map((span) => (span.startMs || 0) + span.durationMs), 1);
           run.spans.forEach((span) => {
             const meta = spanMeta(span);
@@ -703,29 +742,31 @@
         ["v3.0", "om-visit-window", "pending live capture", "not recorded", "not recorded", "not recorded"],
         ["v3.0", "en-inr-adversarial", "8012c2e5f5f34c37b724355bc46c48a6", "0.36 ms", "2", "0"],
       ];
-      const benchmarkNode = document.querySelector("#benchmark-data");
-      const benchmark = benchmarkNode ? JSON.parse(benchmarkNode.textContent) : null;
+      const benchmark = readEmbedded("#benchmark-data");
       const sentryInput = document.querySelector("#sentry-base");
       const themeButton = document.querySelector("#theme");
 
       function syncThemeLabel() {
+        if (!themeButton) return;
         const theme = document.documentElement.getAttribute("data-theme");
         const dark = theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
         themeButton.textContent = dark ? "Use light" : "Use dark";
       }
-      themeButton.addEventListener("click", () => {
-        const theme = document.documentElement.getAttribute("data-theme");
-        const dark = theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
-        syncThemeLabel();
-      });
+      if (themeButton) {
+        themeButton.addEventListener("click", () => {
+          const theme = document.documentElement.getAttribute("data-theme");
+          const dark = theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+          syncThemeLabel();
+        });
+      }
       syncThemeLabel();
       const queryBase = new URLSearchParams(location.search).get("sentry") || "";
-      if (queryBase) sentryInput.value = queryBase;
-      sentryInput.addEventListener("input", () => paint());
+      if (sentryInput && queryBase) sentryInput.value = queryBase;
+      if (sentryInput) sentryInput.addEventListener("input", () => paint());
 
       function sentryHref(id) {
-        const base = sentryInput.value.trim().replace(/\/$/, "");
+        const base = (sentryInput && sentryInput.value.trim().replace(/\/$/, "")) || "";
         if (!base || !id || id === "pending live capture") return "";
         try {
           const url = new URL(base);
@@ -826,12 +867,22 @@
       }
 
       function start(report, message) {
+        if (!report || !Array.isArray(report.runs)) {
+          state.report = null;
+          if (status) status.textContent = "Replay data was not usable.";
+          paint();
+          return;
+        }
         state.report = report;
-        status.textContent = message;
+        if (status) status.textContent = message;
         paint();
       }
 
       async function boot() {
+        if (!embedded || !Array.isArray(embedded.runs) || embedded.runs.length === 0) {
+          if (status) status.textContent = "Saved replay is missing. Run npm run bench, then reload.";
+          return;
+        }
         if (location.protocol !== "file:") {
           try {
             const response = await fetch("/api/compare");
@@ -840,7 +891,7 @@
               return;
             }
           } catch {
-            /* saved snapshot below */
+            /* saved snapshot below. Do not log the failed desk request. */
           }
         }
         start(embedded, "Saved dry-run replay. No keys were used.");

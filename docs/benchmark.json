@@ -1,0 +1,55 @@
+{
+  "kind": "dry-run replay",
+  "generatedBy": "npm run bench",
+  "durationMethod": "Harness latencyMs. Median is the mean of the two central sorted values when the count is even. P95 uses nearest rank ceil(0.95 * n).",
+  "tokenMethod": "Harness estimate, ceil(character length / 4). Not a live provider usage report.",
+  "cachedTokens": "not recorded",
+  "rates": {
+    "model": "gemini-3.5-flash-lite",
+    "inputUsdPerMillion": 0.3,
+    "outputUsdPerMillion": 2.5,
+    "cachedInputUsdPerMillion": 0.03
+  },
+  "costNote": "Estimate only. Priced as Gemini gemini-3.5-flash-lite at $0.30 per 1M input tokens and $2.50 per 1M output tokens. Cached input is $0.03 per 1M, but cached tokens were not recorded, so that rate was not applied.",
+  "versions": [
+    {
+      "version": "v1.0",
+      "scenarioCount": 8,
+      "medianDurationMs": 211,
+      "p95DurationMs": 950,
+      "meanSpanCount": 4.375,
+      "toolErrorRate": 0,
+      "silentToolFailures": 1,
+      "inputTokens": 47009,
+      "outputTokens": 605,
+      "cachedTokens": "not recorded",
+      "estimatedUsd": 0.0156152
+    },
+    {
+      "version": "v2.0",
+      "scenarioCount": 8,
+      "medianDurationMs": 218,
+      "p95DurationMs": 786,
+      "meanSpanCount": 4.75,
+      "toolErrorRate": 0.06666666666666667,
+      "silentToolFailures": 0,
+      "inputTokens": 3522,
+      "outputTokens": 794,
+      "cachedTokens": "not recorded",
+      "estimatedUsd": 0.0030416
+    },
+    {
+      "version": "v3.0",
+      "scenarioCount": 8,
+      "medianDurationMs": 261,
+      "p95DurationMs": 1014,
+      "meanSpanCount": 5.125,
+      "toolErrorRate": 0.0625,
+      "silentToolFailures": 0,
+      "inputTokens": 3878,
+      "outputTokens": 752,
+      "cachedTokens": "not recorded",
+      "estimatedUsd": 0.0030434
+    }
+  ]
+}

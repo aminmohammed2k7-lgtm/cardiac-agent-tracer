@@ -1,5 +1,5 @@
 // @ts-nocheck Benchmark folds untyped harness runs. tests/benchmark.test.mjs checks the numbers.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareVersions } from "./harness.mjs";
@@ -177,6 +177,11 @@ function writeBenchmarkFiles(bench, report) {
     slimSnapshot(report),
   );
   writeFileSync(replayPath, next);
+  const docs = path.join(root, "docs");
+  mkdirSync(docs, { recursive: true });
+  copyFileSync(replayPath, path.join(docs, "replay.html"));
+  copyFileSync(path.join(root, "public", "benchmark.json"), path.join(docs, "benchmark.json"));
+  copyFileSync(path.join(root, "public", "favicon.svg"), path.join(docs, "favicon.svg"));
 }
 
 function runningAsCli() {
