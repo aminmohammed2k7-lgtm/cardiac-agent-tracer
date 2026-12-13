@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
 import { scrubSentryEvent } from "../src/instrument.mjs";
 
 describe("Sentry transport scrubber", () => {
@@ -33,5 +34,11 @@ describe("Sentry transport scrubber", () => {
     assert.equal(event.message, "HID-FIXTURE-08 +251-000-000-000");
     if (previous === undefined) delete process.env.ALLOW_UNREDACTED_FIXTURE_LEAK;
     else process.env.ALLOW_UNREDACTED_FIXTURE_LEAK = previous;
+  });
+
+  it("prices model spans in beforeSendSpan", () => {
+    const source = readFileSync(new URL("../src/instrument.mjs", import.meta.url), "utf8");
+    assert.equal(source.includes("beforeSendSpan"), true);
+    assert.equal(source.includes("stampModelCost"), true);
   });
 });

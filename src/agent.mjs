@@ -3,7 +3,7 @@ import Groq from "groq-sdk";
 import { Sentry, sentryRelease, transportStats } from "./instrument.mjs";
 import { assessPrompt, redactPii } from "../packages/core-tools/safety-pii-guard.mjs";
 import { AGENT_NAME, executeTool, recordToolFailure, sanitizeToolTelemetry } from "./tools.mjs";
-import { applyUsageAttributes, usageOfGemini, usageOfGroq } from "./usage.mjs";
+import { usageOfGemini, usageOfGroq } from "./usage.mjs";
 import { SCENARIOS } from "./harness.mjs";
 
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
@@ -391,14 +391,6 @@ function addUsage(sum, next) {
   };
 }
 
-function setCostAttributes(span, usage) {
-  if (!usage?.seen) return;
-  if (typeof usage.input === "number") span.setAttribute("gen_ai.cost.input_tokens", usage.input);
-  if (typeof usage.output === "number") span.setAttribute("gen_ai.cost.output_tokens", usage.output);
-  if (typeof usage.total === "number") span.setAttribute("gen_ai.cost.total_tokens", usage.total);
-  applyUsageAttributes(span, usage);
-}
-
 const SYSTEM_INSTRUCTIONS =
   "You are CardiacCarePrepAgent. Use tools for dates, BPG schedules, adherence, and vitamin K consistency. Never recommend a dose change. Not a medical device.";
 
@@ -502,7 +494,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
             name: "invoke_agent CardiacCarePrepAgent",
             attributes: {
               ...agentSpanAttributes(configured.provider, configured.model, modelPrompt, sessionId),
-              // No generate_content span on this path, so these zeros are not stacked on auto-instrumented tokens.
+              // No model span on this path. Zeros are token counts and USD, not a parent copy of a child span.
               "gen_ai.usage.input_tokens": 0,
               "gen_ai.usage.output_tokens": 0,
               "gen_ai.usage.total_tokens": 0,
@@ -596,7 +588,8 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
           "gen_ai.output.messages",
           JSON.stringify([{ role: "assistant", parts: [{ type: "text", content: note }] }]),
         );
-        setCostAttributes(span, usage);
+        // Usage stays on the model span. The SDK writes gen_ai.usage.* there.
+        // Copying the same totals here would double the Agents page. USD is stamped later from those tokens.
         span.setAttribute("gen_ai.response.model", modelName(provider));
         return {
           note,

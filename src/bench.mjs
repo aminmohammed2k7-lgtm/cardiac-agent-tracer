@@ -3,6 +3,9 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } fro
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareVersions } from "./harness.mjs";
+import { formatMs } from "./format-ms.mjs";
+
+export { formatMs };
 
 export const PRICE = {
   model: "gemini-3.5-flash-lite",
@@ -51,15 +54,6 @@ function signedPercent(before, after) {
 function commas(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return String(value);
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: Number.isInteger(value) ? 0 : 1 }).format(value);
-}
-
-/** Table 2 latency. Totals at or above 100 ms are grouped integers. Sub-100 ms keep one decimal. */
-export function formatMs(value) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "not recorded";
-  if (Math.abs(value) >= 100) {
-    return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(value))} ms`;
-  }
-  return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value)} ms`;
 }
 
 function meanLabel(value) {

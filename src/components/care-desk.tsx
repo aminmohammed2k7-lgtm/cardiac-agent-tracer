@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { HeartPulse, ShieldAlert, TimerReset } from "lucide-react";
+import { formatMs } from "../format-ms.mjs";
 
 type Span = {
   op: string;
@@ -322,7 +323,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                   {peer ? (
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                       <Stat label="Spans" value={String(peer.spans.length)} />
-                      <Stat label="Dry-run latency" value={`${formatInt(peer.latencyMs)} ms`} />
+                      <Stat label="Dry-run latency" value={formatMs(peer.latencyMs)} />
                       <Stat
                         label="Tool calls"
                         value={
@@ -448,7 +449,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                 </article>
 
                 <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <Metric label="Dry-run latency" value={`${formatInt(run.latencyMs)} ms`} />
+                  <Metric label="Dry-run latency" value={formatMs(run.latencyMs)} />
                   <Metric label="Model calls" value={String(run.modelCalls)} />
                   <Metric label="Tool calls" value={`${run.toolCalls}, ${run.toolErrors} err`} />
                   <Metric label="Input tokens" value={formatInt(run.inputTokens)} />
@@ -516,7 +517,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                   return (
                     <tr key={item} className="border-b border-line">
                       <td className="py-3 pr-3 font-medium">{item}</td>
-                      <td className="py-3 pr-3">{formatInt(row.latencyMs)} ms</td>
+                      <td className="py-3 pr-3">{formatMs(row.latencyMs)}</td>
                       <td className="py-3 pr-3">{row.modelCalls}</td>
                       <td className="py-3 pr-3">{row.toolCalls}</td>
                       <td className="py-3 pr-3">{formatInt(row.inputTokens)}</td>
@@ -601,7 +602,7 @@ function Waterfall({ spans, totalMs }: { spans: Span[]; totalMs: number }) {
                   </span>
                 </div>
                 <span className="text-sm text-muted tabular-nums">
-                  {formatInt(span.durationMs)} ms
+                  {formatMs(span.durationMs)}
                 </span>
               </div>
               <div className="relative mt-2 h-2.5 rounded-sm bg-paper-deep">

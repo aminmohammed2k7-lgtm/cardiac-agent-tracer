@@ -75,7 +75,7 @@ For every log line:
 2. Read the header: root duration, span count, issue count.
 3. Read the release tag. It must be the same `AGENT_VERSION` you just ran (`v1.0`, `v2.0`, or `v3.0`). If it is not, do not use that row.
 4. Read the user tag. It must be the persona for that scenario (`synthetic-ward-01` through `synthetic-ward-08`, in the order in `src/harness.mjs`). If it is not, do not use that row.
-5. Read token attributes on the root span only if Sentry shows `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, and `gen_ai.usage.total_tokens`. If any one is missing, write `tokens=not recorded` for that row. Do not add the numbers yourself.
+5. Read token attributes on each `gen_ai.generate_content` or `gen_ai.chat` span. The parent `gen_ai.invoke_agent` span does not repeat them, so a blank parent is not `tokens=not recorded` by itself. Sum model spans only when Sentry already shows that sum. If a model span has no `gen_ai.usage.input_tokens`, write `tokens=not recorded` for that row. Do not fill the gap from the dry-run table. `gen_ai.cost.input_tokens`, `gen_ai.cost.output_tokens`, and `gen_ai.cost.total_tokens` on a model span are USD estimates, not token counts.
 6. For the four diet turns, keep the last turn's trace id as the drill row only if you also note that four traces exist. Put the four ids in a comment under that version, one per line, with turn number, duration, spans, and tokens copied from that turn's log line. Do not sum them unless Sentry shows a sum.
 
 Edit `demo/sentry_traces.txt`. Replace `not mapped` only when steps 2 to 5 all succeeded. Keep the column shape:

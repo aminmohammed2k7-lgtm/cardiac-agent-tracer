@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import dotenv from "dotenv";
 import { redactPii } from "../packages/core-tools/safety-pii-guard.mjs";
+import { stampModelCost } from "./usage.mjs";
 
 dotenv.config();
 
@@ -66,6 +67,9 @@ Sentry.init({
   tracesSampleRate: 1.0,
   release: sentryRelease(),
   dataCollection: { genAI: { inputs: true, outputs: true } },
+  beforeSendSpan(span) {
+    return stampModelCost(span);
+  },
   beforeSend(event) {
     return scrubSentryEvent(event);
   },

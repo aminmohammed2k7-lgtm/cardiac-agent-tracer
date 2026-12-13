@@ -113,5 +113,6 @@ describe("replay source", () => {
     assert.equal(source.includes("--choice-active-sub"), true);
     assert.equal(source.includes("--line: #7c847e"), true);
     assert.equal(source.includes("--line: #76827c"), true);
+    assert.equal(source.includes(".legend .clay { background: #9a341f; color: #fff; }"), true);
   });
 });
