@@ -1,6 +1,6 @@
 # cardiac-agent-tracer
 
-Open the keyless Replay Console: [https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html). No API key and no Sentry DSN. The same page is in [public/replay.html](public/replay.html).
+Open the keyless Replay Console: [https://htmlpreview.github.io/?https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer/blob/main/docs/replay.html](https://htmlpreview.github.io/?https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer/blob/main/docs/replay.html). No API key and no Sentry DSN. The page source is [docs/replay.html](docs/replay.html).
 
 ## Dry-run numbers
 
