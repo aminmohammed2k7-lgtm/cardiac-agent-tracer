@@ -10,7 +10,7 @@ Duration method: Harness latencyMs. Median is the mean of the two central sorted
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | v1.0 | 8 | 211 | 950 | 4.38 | 0% (0/13) | 1 | 47,009 | 605 | 0.015615 | 0.007505 | 1.95 |
 | v2.0 | 8 | 218 | 786 | 4.75 | 6.7% (1/15) | 0 | 3,522 | 794 | 0.003042 | 0.001124 | 0.38 |
-| v3.0 | 8 | 261 | 1058 | 5.00 | 6.3% (1/16) | 0 | 3,521 | 720 | 0.002856 | 0.001068 | 0.36 |
+| v3.0 | 8 | 261 | 1,058 | 5.00 | 6.3% (1/16) | 0 | 3,521 | 720 | 0.002856 | 0.001068 | 0.36 |
 
 These figures are dry-run replay numbers from the harness, not live Sentry durations.
 Dry-run latency is local harness time, including the simulated 800 ms backoff. Live Sentry durations are remote model time.

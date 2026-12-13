@@ -18,7 +18,7 @@ The keyless replay is https://aminmohammed2k7-lgtm.github.io/cardiac-agent-trace
 
 ## What is still not in Sentry
 
-21 of 24 version-scenario runs were not captured. There is no AI Agents Overview screenshot, no v1.0 silent Pagume waterfall screenshot, and no Conversations product screenshot. The committed images are the trace list, the v1.0 diet waterfall, the v2.0 Pagume repair, and the v3.0 refusal. A later live run should fill `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, and `gen_ai.usage.total_tokens` from the provider payload. This draft does not invent those numbers.
+21 of 24 version-scenario runs are not mapped to a trace ID. The overview screenshot shows more invoke_agent rows, and a chart labeled 177 spans, but this draft does not guess which drill they are. There is no AI Agents overview screenshot, no v1.0 silent Pagume waterfall screenshot, and no Conversations product screenshot. The committed v2.0 Pagume image has green status dots and 0 issues. It does not show a red error badge. The committed v1.0 diet image is one food tool and two model calls, not the four-turn dry-run. A later live run should fill `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, and `gen_ai.usage.total_tokens` from the provider payload. This draft does not invent those numbers. The steps are in docs/live-capture.md in the repository.
 
 ## Bonus notes
 

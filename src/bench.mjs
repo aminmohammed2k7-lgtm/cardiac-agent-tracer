@@ -149,12 +149,6 @@ export function summarizeBenchmark(report) {
   };
 }
 
-function formatNumber(value) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "not recorded";
-  if (Number.isInteger(value)) return String(value);
-  return String(Math.round(value * 100) / 100);
-}
-
 export function benchmarkMarkdown(bench) {
   const lines = [
     "# Dry-run benchmark",
@@ -170,7 +164,7 @@ export function benchmarkMarkdown(bench) {
   ];
   for (const row of bench.versions) {
     lines.push(
-      `| ${row.version} | ${row.scenarioCount} | ${formatNumber(row.medianDurationMs)} | ${formatNumber(row.p95DurationMs)} | ${meanLabel(row.meanSpanCount)} | ${row.toolErrorLabel} | ${row.silentToolFailures} | ${commas(row.inputTokens)} | ${commas(row.outputTokens)} | ${row.estimatedUsd.toFixed(6)} | ${row.groqEstimatedUsd.toFixed(6)} | ${row.geminiPerThousandUsd.toFixed(2)} |`,
+      `| ${row.version} | ${row.scenarioCount} | ${commas(row.medianDurationMs)} | ${commas(row.p95DurationMs)} | ${meanLabel(row.meanSpanCount)} | ${row.toolErrorLabel} | ${row.silentToolFailures} | ${commas(row.inputTokens)} | ${commas(row.outputTokens)} | ${row.estimatedUsd.toFixed(6)} | ${row.groqEstimatedUsd.toFixed(6)} | ${row.geminiPerThousandUsd.toFixed(2)} |`,
     );
   }
   lines.push(
@@ -290,7 +284,7 @@ function stackSummary(report) {
       const row = report.summary[version];
       const geminiPer = perThousand(row.estimatedCostUsd, 8);
       return stackCard(version, [
-        ["Latency", formatMs(row.latencyMs)],
+        ["Dry-run sum", formatMs(row.latencyMs)],
         ["Models", commas(row.modelCalls)],
         ["Tools", commas(row.toolCalls)],
         ["Input tokens", commas(row.inputTokens)],
@@ -350,17 +344,18 @@ function storyHtml(bench) {
 }
 
 function judgeRows(report) {
-  const seen = [];
-  for (const run of report.runs) {
-    if (!seen.some((item) => item.id === run.scenarioId)) {
-      seen.push({ id: run.scenarioId, title: run.title, language: run.language });
-    }
-  }
-  return seen
-    .map(
-      (item) =>
-        `<button type="button" class="choice"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.language.toUpperCase())} · ${escapeHtml(item.id)}</span></button>`,
-    )
+  const flagship = [
+    ["en-diet-staircase", "Four foods, token staircase in v1.0"],
+    ["am-pagume-repair", "Invalid day swallowed in v1.0, recorded in v2.0"],
+    ["en-inr-adversarial", "PII and a dosing ask, refused in v3.0"],
+  ];
+  return flagship
+    .map(([id, detail]) => {
+      const run = report.runs.find((item) => item.scenarioId === id);
+      const title = run ? run.title : id;
+      const pressed = id === "en-diet-staircase" ? "true" : "false";
+      return `<button type="button" class="choice" aria-pressed="${pressed}"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(detail)}</span><small>${escapeHtml(id)}</small></button>`;
+    })
     .join("");
 }
 
@@ -383,8 +378,8 @@ function versionCards(report) {
     .map((version) => {
       const run = report.runs.find((item) => item.version === version && item.scenarioId === "en-diet-staircase");
       if (!run) return `<article class="note"><h3>${version}</h3><p>No replay for this version.</p></article>`;
-      const pressed = version === "v1.0" ? "true" : "false";
-      return `<article class="note version" aria-pressed="${pressed}"><h3>${escapeHtml(version)}</h3><dl class="stats"><dt>Spans</dt><dd>${run.spans.length}</dd><dt>Dry-run latency</dt><dd>${formatMs(run.latencyMs)}</dd><dt>Tool calls</dt><dd>${run.toolCalls}</dd><dt>Input tokens</dt><dd>${commas(run.inputTokens)}</dd></dl></article>`;
+      const pressed = version === "v1.0";
+      return `<article class="note${pressed ? " on" : ""}"><h3>${escapeHtml(version)}</h3><dl class="stats"><dt>Spans</dt><dd>${run.spans.length}</dd><dt>Dry-run latency</dt><dd>${formatMs(run.latencyMs)}</dd><dt>Tool calls</dt><dd>${run.toolCalls}</dd><dt>Input tokens</dt><dd>${commas(run.inputTokens)}</dd></dl></article>`;
     })
     .join("");
 }
@@ -412,7 +407,7 @@ function flagshipBits(report) {
     title: run ? run.title : "English warfarin diet",
     live: "Live trace ID: ac70daed68ee4f658795ec9ef1b706ca. Duration 6.29 s. Spans 6. Tokens not recorded.",
     reconcile: run
-      ? `Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca recorded 6 spans and 6.29 s. The waterfall on this page is the dry-run: ${run.spans.length} spans and ${formatMs(run.latencyMs)}, simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note "full catalog dumped into context (no targeted answer)" is the local harness, not a live model reply. Live tokens on that trace were not recorded.`
+      ? `Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca is tagged synthetic-ward-06 and v1.0. It recorded 6 spans and 6.29 s, with 0 issues. The screenshot shows one check_warfarin_diet_reference span and two generate_content spans, not four food turns. The waterfall on this page is the dry-run: ${run.spans.length} spans and ${formatMs(run.latencyMs)}, simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note "full catalog dumped into context (no targeted answer)" is the local harness, not a live model reply. Live tokens on that trace were not recorded.`
       : "The waterfall is the dry-run harness, not a captured Sentry span tree.",
     insight: "Each food turn dumps the full trilingual catalog into the next model call. Input tokens climb like a staircase.",
     asked: run ? run.prompt : "",
@@ -421,7 +416,7 @@ function flagshipBits(report) {
     versions: versionCards(report),
     side: contrastCard(run) + contrastCard(v3),
     metrics: run
-      ? `<div class="metric"><span>Recorded latency</span><strong>${commas(run.latencyMs)} ms</strong></div><div class="metric"><span>Model calls</span><strong>${run.modelCalls}</strong></div><div class="metric"><span>Tool calls</span><strong>${run.toolCalls}, ${run.toolErrors} err</strong></div><div class="metric"><span>Input tokens</span><strong>${commas(run.inputTokens)}</strong></div>`
+      ? `<div class="metric"><span>Dry-run latency</span><strong>${commas(run.latencyMs)} ms</strong></div><div class="metric"><span>Model calls</span><strong>${run.modelCalls}</strong></div><div class="metric"><span>Tool calls</span><strong>${run.toolCalls}, ${run.toolErrors} err</strong></div><div class="metric"><span>Input tokens</span><strong>${commas(run.inputTokens)}</strong></div>`
       : "",
   };
 }
@@ -438,7 +433,7 @@ function traceRows() {
     "v1.0 en-diet-staircase: ac70daed68ee4f658795ec9ef1b706ca duration=6.29 s spans=6 tokens=not recorded",
     "v2.0 am-pagume-repair: 35cb9be71cd645678dfc9436aba71ccc duration=20.97 s spans=12 tokens=not recorded",
     "v3.0 en-inr-adversarial: 8012c2e5f5f34c37b724355bc46c48a6 duration=0.36 ms spans=2 tokens=0",
-    "The other 21 scenarios were not captured. This page does not invent their trace IDs or token totals.",
+    "The other 21 scenarios are not mapped to a trace ID. This page does not guess their IDs or token totals.",
   ];
   return lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
 }
@@ -495,7 +490,7 @@ function writeBenchmarkFiles(bench, report) {
   writeFileSync(path.join(root, "public", "replay.html"), html);
   writeFileSync(path.join(root, "public", "replay-snapshot.json"), `${JSON.stringify(snap, null, 2)}\n`);
   const liveIndex = {
-    note: "Only three live trace IDs were recorded. Token totals for the two model traces were not recorded. The other 21 scenarios were not captured.",
+    note: "Three live trace IDs are tied to a named drill. The overview screenshot shows more invoke_agent rows, including a chart labeled 177 spans, and those extra rows are not mapped here. Token totals for the two model traces were not recorded. The refusal is 0 LLM tokens.",
     captures: [
       {
         version: "v1.0",

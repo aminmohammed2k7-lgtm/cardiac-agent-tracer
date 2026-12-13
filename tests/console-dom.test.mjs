@@ -57,6 +57,31 @@ describe("replay console", () => {
     const versions = html.slice(versionStart, html.indexOf("</div>", versionStart));
     assert.equal(versions.includes("<h2>"), false);
     assert.equal(versions.includes("<h3>v1.0</h3>"), true);
+    assert.equal(versions.includes("aria-pressed"), false);
+  });
+
+  it("keeps the flagship row to three drills", () => {
+    const start = html.indexOf('id="judge"');
+    const section = html.slice(start, html.indexOf("</div>", start));
+    assert.equal((section.match(/<button/g) || []).length, 3);
+    assert.equal(section.includes("en-diet-staircase"), true);
+    assert.equal(section.includes("am-pagume-repair"), true);
+    assert.equal(section.includes("en-inr-adversarial"), true);
+    assert.equal(section.includes("om-gomen-shiro"), false);
+  });
+
+  it("does not call the desk API from GitHub Pages", () => {
+    assert.equal(html.includes('host.endsWith(".github.io")'), true);
+    assert.equal(html.includes('location.port === "8787"'), true);
+  });
+
+  it("labels sums, unmapped traces, and what the screenshots actually show", () => {
+    assert.equal(html.includes("Dry-run sum"), true);
+    assert.equal(html.includes("not mapped"), true);
+    assert.equal(html.includes("177 spans"), true);
+    assert.equal(html.includes("red error badge is not"), true);
+    assert.equal(html.includes("one check_warfarin_diet_reference"), true);
+    assert.equal(html.includes("0.07 ms"), true);
   });
 });
 
@@ -65,7 +90,7 @@ describe("theme control state", () => {
     assert.deepEqual(themeControlState("", true), {
       dataTheme: "dark",
       ariaPressed: "true",
-      label: "Light theme",
+      label: "Dark theme",
     });
     assert.deepEqual(themeControlState("", false), {
       dataTheme: "light",
@@ -76,6 +101,7 @@ describe("theme control state", () => {
 
   it("lets an explicit choice override the operating system", () => {
     assert.equal(themeControlState("light", true).label, "Dark theme");
+    assert.equal(themeControlState("light", true).ariaPressed, "false");
     assert.equal(themeControlState("dark", false).ariaPressed, "true");
   });
 });

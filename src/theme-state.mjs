@@ -9,6 +9,6 @@ export function themeControlState(storedTheme, prefersDark) {
   return {
     dataTheme: dark ? "dark" : "light",
     ariaPressed: dark ? "true" : "false",
-    label: dark ? "Light theme" : "Dark theme",
+    label: "Dark theme",
   };
 }

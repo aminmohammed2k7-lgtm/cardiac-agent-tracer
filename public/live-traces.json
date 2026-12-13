@@ -1,5 +1,5 @@
 {
-  "note": "Only three live trace IDs were recorded. Token totals for the two model traces were not recorded. The other 21 scenarios were not captured.",
+  "note": "Three live trace IDs are tied to a named drill. The overview screenshot shows more invoke_agent rows, including a chart labeled 177 spans, and those extra rows are not mapped here. Token totals for the two model traces were not recorded. The refusal is 0 LLM tokens.",
   "captures": [
     {
       "version": "v1.0",

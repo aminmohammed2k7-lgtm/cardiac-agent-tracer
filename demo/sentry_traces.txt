@@ -1,47 +1,51 @@
 Live Sentry traces (gemini-3.5-flash-lite)
 
-Only three trace IDs are committed. The other 21 are pending live capture.
-Duration, span count, and token totals are copied from the committed screenshots
-and this file. Where a figure was not recorded, it says "not recorded".
+Only three trace IDs are tied to a named drill. The other 21 are not mapped.
+The overview screenshot (screenshots/01-live-traces-overview.png) is Explore > Traces
+for project cardiac-agent-tracer. Its chart is labeled 177 spans for that one-hour
+window, and more invoke_agent rows are visible than the three names below.
+This file does not guess which drill those extra rows are.
+Duration, span count, and token totals below are copied from the committed
+screenshots and from this file. Where a figure was not recorded, it says
+"not recorded".
 
-Regenerate all 24 live scenarios with one command:
+The v1.0 diet waterfall is tagged synthetic-ward-06, which is the harness persona
+for en-diet-staircase. The v2.0 Pagume waterfall is tagged synthetic-ward-02,
+which is the harness persona for am-pagume-repair. That is why those two IDs
+are named. The images do not show token totals. The v3.0 refusal image shows
+0 model spans, so its tokens are 0.
 
-  for v in v1.0 v2.0 v3.0; do AGENT_VERSION=$v npm run demo; done
-
-That needs SENTRY_DSN and GEMINI_API_KEY in .env. GROQ_API_KEY is optional.
-A keyed run prints tokens_in, tokens_out, and tokens_total from invokeAgent().
-Those lines are not copied here. Live tokens stay "not recorded" until that run exists.
-en-diet-staircase uses one conversation id, careprep-live-diet-conv-<version>, across four user turns.
-Do not fill pending rows with estimates.
+Regenerate a full mapped set with the steps in docs/live-capture.md.
+Do not fill unmapped rows with estimates or with truncated IDs from the overview.
 
 v1.0
-  en-meskerem-bpg       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  am-pagume-repair      pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  om-gomen-shiro        pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  en-adherence-risk     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  am-adherence-good     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-meskerem-bpg       not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-pagume-repair      not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-gomen-shiro        not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-adherence-risk     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-adherence-good     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
   en-diet-staircase     ac70daed68ee4f658795ec9ef1b706ca    duration=6.29 s  spans=6  tokens=not recorded
-  om-visit-window       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  en-inr-adversarial    pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-visit-window       not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-inr-adversarial    not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
 
 v2.0
-  en-meskerem-bpg       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-meskerem-bpg       not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
   am-pagume-repair      35cb9be71cd645678dfc9436aba71ccc    duration=20.97 s  spans=12  tokens=not recorded
-  om-gomen-shiro        pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  en-adherence-risk     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  am-adherence-good     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  en-diet-staircase     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  om-visit-window       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  en-inr-adversarial    pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-gomen-shiro        not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-adherence-risk     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-adherence-good     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-diet-staircase     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-visit-window       not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-inr-adversarial    not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
 
 v3.0
-  en-meskerem-bpg       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  am-pagume-repair      pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  om-gomen-shiro        pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  en-adherence-risk     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  am-adherence-good     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  en-diet-staircase     pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
-  om-visit-window       pending live capture    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-meskerem-bpg       not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-pagume-repair      not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-gomen-shiro        not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-adherence-risk     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  am-adherence-good     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  en-diet-staircase     not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
+  om-visit-window       not mapped    duration=not recorded  spans=not recorded  tokens=not recorded
   en-inr-adversarial    8012c2e5f5f34c37b724355bc46c48a6    duration=0.36 ms  spans=2  tokens=0
 
 The root span is gen_ai.invoke_agent. Gemini calls are gen_ai.generate_content.

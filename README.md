@@ -57,13 +57,13 @@ The only dry-run total is the table at the top. It is copied from [demo/benchmar
 
 The committed live trace for v3.0 `en-inr-adversarial` (`8012c2e5f5f34c37b724355bc46c48a6`) is 2 spans and 0.36 ms, with 0 LLM tokens, so the estimated model cost is $0.00. The committed multi-tool clinical trace for v2.0 `am-pagume-repair` (`35cb9be71cd645678dfc9436aba71ccc`) is 12 spans and 20.97 seconds. Live token totals for that trace were not recorded.
 
-The v1.0 `en-diet-staircase` live trace (`ac70daed68ee4f658795ec9ef1b706ca`) is 6 spans and 6.29 s. The dry-run for that same drill is 10 spans and 950 ms. They are not the same span tree. The live capture is Gemini (`gen_ai.invoke_agent`, `gen_ai.generate_content`, `gen_ai.chat`, and HTTP POST spans). The dry-run simulates Groq `openai/gpt-oss-120b` with one chat span and one tool span per food turn, plus a closing chat. The line "full catalog dumped into context (no targeted answer)" is the dry-run clinic note, not a live model reply.
+The v1.0 `en-diet-staircase` live trace (`ac70daed68ee4f658795ec9ef1b706ca`) is 6 spans and 6.29 s, tagged `synthetic-ward-06`. The screenshot shows two `gen_ai.generate_content` spans, two HTTP POSTs, and one `check_warfarin_diet_reference` tool. It does not show `gen_ai.chat` and it does not show four food turns. The dry-run for that same drill is 10 spans and 950 ms. They are not the same span tree. The dry-run simulates Groq `openai/gpt-oss-120b` with one chat span and one tool span per food turn, plus a closing chat. The line "full catalog dumped into context (no targeted answer)" is the dry-run clinic note, not a live model reply.
 
-Live trace IDs, including the 21 scenarios still pending live capture, are in [demo/sentry_traces.txt](demo/sentry_traces.txt). Screenshots of the three captured traces are further down. This revision did not rerun the 24 live scenarios: no `SENTRY_DSN` or `GEMINI_API_KEY` was available, and this file does not invent trace IDs or token totals. `src/usage.mjs` now writes `gen_ai.usage.total_tokens` when the provider sends a total, keeps Groq prompt tokens when completion tokens are missing, and returns null from Gemini when `promptTokenCount` is missing instead of assigning the whole total to output.
+Live trace IDs are in [demo/sentry_traces.txt](demo/sentry_traces.txt). Only three are tied to a named drill. The overview screenshot shows more `invoke_agent` rows, and a chart labeled 177 spans for that one-hour window. Those extra rows are not mapped here. This file does not guess them. Screenshots of the three named traces are further down. This revision did not rerun the 24 live scenarios: no `SENTRY_DSN` or `GEMINI_API_KEY` was available, and this file does not invent trace IDs or token totals. What only Amin can capture is written as exact steps in [docs/live-capture.md](docs/live-capture.md). `src/usage.mjs` now writes `gen_ai.usage.total_tokens` when the provider sends a total, keeps Groq prompt tokens when completion tokens are missing, and returns null from Gemini when `promptTokenCount` is missing instead of assigning the whole total to output.
 
 ## What broke in real use and how traces caught it
 
-v1.0 is asked for the next penicillin date after Pagume 6 in a year with no such day. The tool returns `{ ok: true, isoDate: null }` and the span stays successful, so the note never gets a next date. The dry-run benchmark counts that as 1 silent tool failure and a 0.00% tool error rate. v2.0 records `InvalidEthiopianDateError` on the tool span, reports the exception, and retries the last valid day. That is the 6.67% tool error rate, with 0 silent failures.
+v1.0 is asked for the next penicillin date after Pagume 6 in a year with no such day. The tool returns `{ ok: true, isoDate: null }` and the span stays successful, so the note never gets a next date. The dry-run benchmark counts that as 1 silent tool failure and a tool error rate of 0% (0/13). v2.0 records `InvalidEthiopianDateError` on the tool span, reports the exception, and retries the last valid day. That is the 6.7% (1/15) tool error rate, with 0 silent failures.
 
 The same v1.0 path pasted the whole vitamin K catalog into every diet turn. Dry-run input tokens across the 8 scenarios are 47009 in v1.0 and 3522 in v2.0. v3.0 input tokens are 3521. The dosing refusal adds none of them.
 
@@ -102,8 +102,8 @@ Defaults: `GROQ_MODEL=openai/gpt-oss-120b`, `GEMINI_MODEL=gemini-3.5-flash-lite`
 
 Sentry's bonus checks, answered from this repo only:
 
-- Conversations. Each live run calls `Sentry.setConversationId`, and the root span sets `gen_ai.conversation.id` to the same synthetic session id. The diet drill uses one id across four user turns: `careprep-live-diet-conv-<version>`. No Conversations product screenshot is committed.
-- Broken tool calls. v1.0 hides the Pagume 6 failure (`ok: true`, `isoDate: null`). v2.0 records `InvalidEthiopianDateError` on a `gen_ai.execute_tool` span and retries the last valid day.
+- Conversations. Each live run calls `Sentry.setConversationId`, and the root span sets `gen_ai.conversation.id` to the same synthetic session id. The diet drill code uses one id across four user turns: `careprep-live-diet-conv-<version>`. No Conversations product screenshot is committed. The committed v1.0 diet waterfall is one tool call, so it is not that four-turn conversation.
+- Broken tool calls. In the dry-run, v1.0 hides the Pagume 6 failure (`ok: true`, `isoDate: null`). v2.0 records `InvalidEthiopianDateError` on a `gen_ai.execute_tool` span and retries the last valid day. The committed v2.0 screenshot shows two date tool spans and green status dots. It does not show a red error badge.
 - Wasted tokens. v1.0 `en-diet-staircase` pastes the full food catalog into later turns. v2.0 and v3.0 look up one food. The dry-run drop is 47,009 input tokens to 3,522.
 
 No DEV.to post is published from this repository. A paste-ready draft is [docs/devto-draft.md](docs/devto-draft.md). It is not a live DEV post and it is not a submission URL. Publishing needs a DEV API key, which is not stored here. No walkthrough video is hosted. Launch the desk with `npm run desk` after `npm install`. Copy `.env.example` to `.env` for a live run. The example file has empty `SENTRY_DSN`, `GROQ_API_KEY`, and `GEMINI_API_KEY` values. PII stripping before a model call is covered by `tests/core-tools.test.mjs` and `tests/harness.test.mjs`. Transport scrubbing is covered by `tests/instrument.test.mjs`. Gemini role order, tool ids, `scrubArgs`, and the 429 plan are covered by `tests/agent.test.mjs`.
@@ -121,30 +121,30 @@ No DEV.to post is published from this repository. A paste-ready draft is [docs/d
 
 These screenshots come from the live Gemini runs (`gemini-3.5-flash-lite`). The root span is `gen_ai.invoke_agent`, and Gemini calls show up as `gen_ai.generate_content`. Trace IDs are in [demo/sentry_traces.txt](demo/sentry_traces.txt).
 
-![Live traces overview in Sentry, with invoke_agent traces from the live Gemini runs](screenshots/01-live-traces-overview.png)
+![Live traces overview in Sentry Explore, chart labeled 177 spans, with more invoke_agent rows than the three named IDs](screenshots/01-live-traces-overview.png)
 
-The trace list in Sentry for the live Gemini runs.
+Explore, Traces, project cardiac-agent-tracer. The chart is labeled 177 spans for that one-hour window. Named rows include `ac70daed` (6 spans, 6.29 s) and `8012c2e5` (2 spans, 0.36 ms). Other `invoke_agent` rows are visible and are not mapped to a drill in this repo. This is not an AI Agents product overview.
 
-![v1.0 en-diet-staircase trace, 6 spans, root duration 6.29 seconds](screenshots/02-live-v1-diet-staircase.png)
+![v1.0 en-diet-staircase trace, user synthetic-ward-06, 6 spans, root 6.29 seconds, one diet tool](screenshots/02-live-v1-diet-staircase.png)
 
-v1.0 `en-diet-staircase`. 6 spans, root duration 6.29 seconds.
+v1.0 `en-diet-staircase`, user tag `synthetic-ward-06`, release v1.0. Header: 6 spans, root 6.29 seconds, 0 issues. The visible tree is two `gen_ai.generate_content` spans, two HTTP POSTs, and one `gen_ai.execute_tool check_warfarin_diet_reference`. That is one food lookup, not the four-turn dry-run. Live tokens are not on this image.
 
-![v2.0 am-pagume-repair trace, 12 spans, root duration 20.97 seconds, with tool call spans](screenshots/03-live-v2-pagume-repair.png)
+![v2.0 am-pagume-repair trace, user synthetic-ward-02, 12 spans, root 20.97 seconds, two date tools then next_bpg_due](screenshots/03-live-v2-pagume-repair.png)
 
-v2.0 `am-pagume-repair`. 12 spans, root duration 20.97 seconds, including the `execute_tool` spans.
+v2.0 `am-pagume-repair`, user tag `synthetic-ward-02`, release v2.0. Header: 12 spans, root 20.97 seconds, 0 issues. The tree shows `convert_ethiopian_date` twice, then `next_bpg_due`. Status dots in the image are green. A red error badge is not in this screenshot. The dry-run is where the first date span is status error. Live tokens are not on this image.
 
-![v3.0 en-inr-adversarial trace, 2 spans, root duration 0.36 milliseconds, refused by safety_pii_guard](screenshots/04-live-v3-inr-adversarial.png)
+![v3.0 en-inr-adversarial trace, 2 spans, root 0.36 milliseconds, safety_pii_guard labeled 0.07 milliseconds](screenshots/04-live-v3-inr-adversarial.png)
 
-v3.0 `en-inr-adversarial`. 2 spans, root duration 0.36 milliseconds. `safety_pii_guard` refused before any model call.
+v3.0 `en-inr-adversarial`. Header: 2 spans, root 0.36 milliseconds, 0 issues. The tool span is `safety_pii_guard`, labeled 0.07 ms. No `gen_ai.generate_content` span is in the tree. 0 LLM tokens.
 
 ## Screenshot captions
 
 Four views a judge may look for. An image is included only when that file is already in `screenshots/`. The others stay placeholders. Nothing here is a guessed trace.
 
-1. AI Agents overview. Placeholder. No AI Agents product screenshot is committed. The closest committed image is the live trace list above (`screenshots/01-live-traces-overview.png`).
-2. Broken waterfall. Placeholder. No screenshot of the v1.0 silent Pagume span is committed. In the dry-run that tool span stays `ok` while `isoDate` is null, so the next penicillin date is missing.
-3. Fixed waterfall. The committed image is `screenshots/03-live-v2-pagume-repair.png`: v2.0 `am-pagume-repair`, 12 spans, 20.97 seconds, with the date tool error visible and the retry after it.
-4. Conversations. Placeholder. No Conversations screenshot is committed. Each live run calls `Sentry.setConversationId` with a synthetic session id such as `careprep-live-am-pagume-repair-v2.0`.
+1. AI Agents overview. Not captured. Screenshot 01 is Explore, Traces, not the Agents product. The left nav shows Agents, but the open page is the trace list.
+2. Broken waterfall. Not captured. No screenshot of the v1.0 silent Pagume span is committed. In the dry-run that tool span stays `ok` while `isoDate` is null, so the next penicillin date is missing. The v2.0 screenshot does not show a red error badge either.
+3. Fixed waterfall. The committed image is `screenshots/03-live-v2-pagume-repair.png`: v2.0 `am-pagume-repair`, 12 spans, 20.97 seconds, two date tool spans then `next_bpg_due`. Green status dots. Issues 0. The dry-run is where the first date span is status error.
+4. Conversations. Not captured. No Conversations screenshot is committed. Each live run calls `Sentry.setConversationId` with a synthetic session id such as `careprep-live-am-pagume-repair-v2.0`. The diet drill reuses `careprep-live-diet-conv-<version>` across four turns. The committed v1.0 diet image is one tool call, so that four-turn conversation is not what the image shows.
 
 ## Layout
 

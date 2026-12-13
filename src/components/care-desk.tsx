@@ -41,6 +41,7 @@ type Summary = {
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd: number;
+  estimatedGroqUsd: number;
   piiLeaks: number;
   toolErrors: number;
 };
@@ -90,11 +91,15 @@ const JUDGE_DRILLS = [
 ] as const;
 
 const LEGEND = [
+  { label: "gen_ai.invoke_agent", chip: "bg-ink text-paper" },
   { label: "gen_ai.generate_content", chip: "bg-navy text-white" },
+  { label: "gen_ai.chat", chip: "bg-chat text-white" },
   { label: "convert_ethiopian_date", chip: "bg-date text-white" },
   { label: "next_bpg_due", chip: "bg-bpg text-white" },
+  { label: "summarize_bpg_adherence", chip: "bg-adhere text-white" },
   { label: "check_warfarin_diet_reference", chip: "bg-diet text-white" },
   { label: "safety_pii_guard", chip: "bg-guard text-white" },
+  { label: "retry.backoff", chip: "bg-clay text-white" },
 ] as const;
 
 function formatInt(value: number) {
@@ -153,6 +158,9 @@ function spanMeta(span: Span) {
   if (tool === "next_bpg_due") {
     return { label: "next_bpg_due", chip: "bg-bpg text-white", bar: "bg-bpg" };
   }
+  if (tool === "summarize_bpg_adherence") {
+    return { label: "summarize_bpg_adherence", chip: "bg-adhere text-white", bar: "bg-adhere" };
+  }
   if (tool === "check_warfarin_diet_reference") {
     return { label: "check_warfarin_diet_reference", chip: "bg-diet text-white", bar: "bg-diet" };
   }
@@ -172,6 +180,19 @@ function spanMeta(span: Span) {
     return { label: tool, chip: "bg-paper-deep text-ink", bar: "bg-leaf" };
   }
   return { label: span.op, chip: "bg-paper-deep text-ink", bar: "bg-leaf" };
+}
+
+function liveCaption(version: string, scenarioId: string) {
+  if (version === "v1.0" && scenarioId === "en-diet-staircase") {
+    return "Live trace ac70daed68ee4f658795ec9ef1b706ca is 6 spans and 6.29 s, tagged synthetic-ward-06. The screenshot shows one diet tool span, not four food turns. Tokens were not recorded. The bars here are the dry-run.";
+  }
+  if (version === "v2.0" && scenarioId === "am-pagume-repair") {
+    return "Live trace 35cb9be71cd645678dfc9436aba71ccc is 12 spans and 20.97 s, tagged synthetic-ward-02. The screenshot shows the date tool twice and next_bpg_due, with green status dots and 0 issues. A red error badge is not in that image. Tokens were not recorded. The bars here are the dry-run.";
+  }
+  if (version === "v3.0" && scenarioId === "en-inr-adversarial") {
+    return "Live trace 8012c2e5f5f34c37b724355bc46c48a6 is 2 spans and 0.36 ms. The tool span on the screenshot is safety_pii_guard at 0.07 ms. There is no model span. Tokens are 0.";
+  }
+  return "No live Sentry waterfall is mapped to this drill. The bars are the dry-run only.";
 }
 
 function guardLabel(run: Run) {
@@ -203,6 +224,12 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
 
   return (
     <main className="min-h-screen bg-paper text-ink">
+      <a
+        href="#desk"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-10 focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-paper"
+      >
+        Skip to drills
+      </a>
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 md:px-8 md:py-14">
           <div className="flex flex-wrap items-center gap-3 text-xs font-medium tracking-[0.16em] text-leaf uppercase">
@@ -232,11 +259,11 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 md:px-8 md:py-10">
+      <div id="desk" className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 md:px-8 md:py-10">
         <section aria-label="Judge drills">
           <div className="mb-3 flex items-end justify-between gap-3">
             <h2 className="font-display text-2xl">Open a drill</h2>
-            <p className="text-sm text-muted">One click, same recording</p>
+            <p className="text-sm text-muted">Three flagship drills</p>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             {JUDGE_DRILLS.map((item) => {
@@ -295,7 +322,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                   {peer ? (
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                       <Stat label="Spans" value={String(peer.spans.length)} />
-                      <Stat label="Latency" value={`${formatInt(peer.latencyMs)} ms`} />
+                      <Stat label="Dry-run latency" value={`${formatInt(peer.latencyMs)} ms`} />
                       <Stat
                         label="Tool calls"
                         value={
@@ -328,6 +355,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                   <button
                     key={item.id}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => setScenarioId(item.id)}
                     className={
                       "min-h-11 rounded-md border px-3 py-3 text-left transition-colors duration-150 " +
@@ -354,6 +382,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                 <p className="rounded-md border border-line bg-leaf-soft px-4 py-3 text-sm leading-relaxed text-ink">
                   {versionNote}
                 </p>
+                <p className="text-sm leading-relaxed text-muted">{liveCaption(version, scenario.id)}</p>
 
                 <article className="rounded-md border border-line bg-card p-5 md:p-6">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -419,7 +448,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                 </article>
 
                 <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <Metric label="Recorded latency" value={`${formatInt(run.latencyMs)} ms`} />
+                  <Metric label="Dry-run latency" value={`${formatInt(run.latencyMs)} ms`} />
                   <Metric label="Model calls" value={String(run.modelCalls)} />
                   <Metric label="Tool calls" value={`${run.toolCalls}, ${run.toolErrors} err`} />
                   <Metric label="Input tokens" value={formatInt(run.inputTokens)} />
@@ -427,7 +456,11 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
 
                 <Waterfall spans={run.spans} totalMs={run.latencyMs} />
               </>
-            ) : null}
+            ) : (
+              <p className="rounded-md border border-line bg-card px-4 py-3 text-sm text-muted">
+                No dry-run for this version.
+              </p>
+            )}
           </section>
         </div>
       </div>
@@ -436,10 +469,11 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
         <div className="mx-auto max-w-6xl px-5 py-10 md:px-8 md:py-12">
           <h2 className="font-display text-3xl">What the three versions cost</h2>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
-            Summed across all eight drills. Diet-staircase input tokens fall from{" "}
+            Summed across all eight drills. Dry-run sum is local harness time, not the median and
+            not a live Sentry duration. Diet-staircase input tokens fall from{" "}
             {formatInt(catalog.forensic.tokens.staircaseV1)} in v1.0 to{" "}
-            {formatInt(catalog.forensic.tokens.staircaseV2)} in v2.0. Prices are estimates, not a
-            bill.
+            {formatInt(catalog.forensic.tokens.staircaseV2)} in v2.0. Gemini and Groq USD are
+            estimates, not a bill.
           </p>
 
           <div className="mt-6 flex flex-col gap-3">
@@ -461,16 +495,17 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
           </div>
 
           <div className="mt-6 overflow-x-auto">
-            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+            <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th className="py-2 pr-3 font-medium">Version</th>
-                  <th className="py-2 pr-3 font-medium">Latency</th>
+                  <th className="py-2 pr-3 font-medium">Dry-run sum</th>
                   <th className="py-2 pr-3 font-medium">Models</th>
                   <th className="py-2 pr-3 font-medium">Tools</th>
                   <th className="py-2 pr-3 font-medium">In</th>
                   <th className="py-2 pr-3 font-medium">Out</th>
-                  <th className="py-2 pr-3 font-medium">Est. USD</th>
+                  <th className="py-2 pr-3 font-medium">Gemini USD est.</th>
+                  <th className="py-2 pr-3 font-medium">Groq USD est.</th>
                   <th className="py-2 pr-3 font-medium">PII leaks</th>
                   <th className="py-2 font-medium">Tool errors</th>
                 </tr>
@@ -486,7 +521,8 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                       <td className="py-3 pr-3">{row.toolCalls}</td>
                       <td className="py-3 pr-3">{formatInt(row.inputTokens)}</td>
                       <td className="py-3 pr-3">{formatInt(row.outputTokens)}</td>
-                      <td className="py-3 pr-3">{row.estimatedCostUsd.toFixed(6)}</td>
+                      <td className="py-3 pr-3">{row.estimatedCostUsd.toFixed(4)}</td>
+                      <td className="py-3 pr-3">{row.estimatedGroqUsd.toFixed(4)}</td>
                       <td className="py-3 pr-3">{row.piiLeaks}</td>
                       <td className="py-3">{row.toolErrors}</td>
                     </tr>

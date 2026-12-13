@@ -110,7 +110,16 @@ describe("replay copies", () => {
 });
 describe("dash characters", () => {
   it("keeps replay.html and the Care Desk free of em and en dashes", () => {
-    const files = ["public/replay.html", "src/components/care-desk.tsx"];
+    const files = [
+      "public/replay.html",
+      "docs/replay.html",
+      "replay/console.html",
+      "src/components/care-desk.tsx",
+      "README.md",
+      "docs/devto-draft.md",
+      "docs/live-capture.md",
+      "demo/sentry_traces.txt",
+    ];
     for (const file of files) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
       assert.equal(text.includes("\u2014"), false, `${file} has an em dash`);

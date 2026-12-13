@@ -787,7 +787,7 @@ export function formatReport(report) {
 export function printDryRun() {
   const report = compareVersions();
   console.log("Cardiac Agent Tracer  ·  dry-run replay  ·  8 synthetic scenarios");
-  console.log("No API keys. Recorded latency includes the v3.0 HTTP 429 backoff.");
+  console.log("No API keys. Dry-run latency includes the v3.0 HTTP 429 backoff.");
   console.log("");
   console.log(formatReport(report));
   return report;
