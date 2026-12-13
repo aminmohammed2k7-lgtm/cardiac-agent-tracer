@@ -50,7 +50,8 @@ export function summarizeBenchmark(report) {
     const inputTokens = subset.reduce((total, run) => total + run.inputTokens, 0);
     const outputTokens = subset.reduce((total, run) => total + run.outputTokens, 0);
     const estimatedUsd =
-      (inputTokens * PRICE.inputUsdPerMillion) / 1e6 + (outputTokens * PRICE.outputUsdPerMillion) / 1e6;
+      (inputTokens * PRICE.inputUsdPerMillion) / 1e6 +
+      (outputTokens * PRICE.outputUsdPerMillion) / 1e6;
     return {
       version,
       scenarioCount: subset.length,
@@ -100,16 +101,67 @@ export function benchmarkMarkdown(bench) {
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const row of bench.versions) {
-    const rate = Number.isFinite(row.toolErrorRate) ? `${(row.toolErrorRate * 100).toFixed(2)}%` : "not recorded";
+    const rate = Number.isFinite(row.toolErrorRate)
+      ? `${(row.toolErrorRate * 100).toFixed(2)}%`
+      : "not recorded";
     lines.push(
       `| ${row.version} | ${row.scenarioCount} | ${formatNumber(row.medianDurationMs)} | ${formatNumber(row.p95DurationMs)} | ${formatNumber(row.meanSpanCount)} | ${rate} | ${row.silentToolFailures} | ${row.inputTokens} | ${row.outputTokens} | not recorded | ${row.estimatedUsd.toFixed(6)} |`,
     );
   }
-  lines.push("", "These figures are dry-run replay numbers from the harness, not live Sentry durations.", "");
+  lines.push(
+    "",
+    "These figures are dry-run replay numbers from the harness, not live Sentry durations.",
+    "",
+  );
   return lines.join("\n");
 }
 
-function writeBenchmarkFiles(bench) {
+function slimSnapshot(report) {
+  return {
+    versions: report.versions,
+    summary: report.summary,
+    forensic: report.forensic,
+    runs: report.runs.map((run) => ({
+      version: run.version,
+      scenarioId: run.scenarioId,
+      title: run.title,
+      language: run.language,
+      persona: run.persona,
+      prompt: run.prompt,
+      promptSent: run.promptSent,
+      clinicNote: run.clinicNote,
+      refused: run.refused,
+      recovered: run.recovered,
+      piiLeak: run.piiLeak,
+      modelCalls: run.modelCalls,
+      toolCalls: run.toolCalls,
+      toolErrors: run.toolErrors,
+      inputTokens: run.inputTokens,
+      outputTokens: run.outputTokens,
+      latencyMs: run.latencyMs,
+      estimatedCostUsd: run.estimatedCostUsd,
+      spans: run.spans.map((span) => ({
+        op: span.op,
+        name: span.name,
+        status: span.status,
+        startMs: span.startMs,
+        durationMs: span.durationMs,
+        tool: span.attributes?.["gen_ai.tool.name"] || "",
+      })),
+    })),
+  };
+}
+
+function replaceJsonScript(html, id, payload) {
+  const inline = JSON.stringify(payload).replace(/</g, "\\u003c");
+  const next = html.replace(
+    new RegExp(`(<script type="application\\/json" id="${id}">)[\\s\\S]*?(<\\/script>)`),
+    (_match, open, close) => `${open}${inline}${close}`,
+  );
+  if (next === html) throw new Error(`public/replay.html is missing the ${id} script tag.`);
+  return next;
+}
+function writeBenchmarkFiles(bench, report) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
   mkdirSync(path.join(root, "demo"), { recursive: true });
   mkdirSync(path.join(root, "public"), { recursive: true });
@@ -119,14 +171,11 @@ function writeBenchmarkFiles(bench) {
   writeFileSync(path.join(root, "public", "benchmark.json"), pretty);
   const replayPath = path.join(root, "public", "replay.html");
   const html = readFileSync(replayPath, "utf8");
-  const inline = JSON.stringify(bench).replace(/</g, "\\u003c");
-  const next = html.replace(
-    /(<script type="application\/json" id="benchmark-data">)[\s\S]*?(<\/script>)/,
-    (_match, open, close) => `${open}${inline}${close}`,
+  const next = replaceJsonScript(
+    replaceJsonScript(html, "benchmark-data", bench),
+    "replay-snapshot",
+    slimSnapshot(report),
   );
-  if (next === html) {
-    throw new Error("public/replay.html is missing the benchmark-data script tag.");
-  }
   writeFileSync(replayPath, next);
 }
 
@@ -137,7 +186,8 @@ function runningAsCli() {
 }
 
 if (runningAsCli()) {
-  const bench = summarizeBenchmark(compareVersions());
-  writeBenchmarkFiles(bench);
+  const report = compareVersions();
+  const bench = summarizeBenchmark(report);
+  writeBenchmarkFiles(bench, report);
   console.log(benchmarkMarkdown(bench));
 }

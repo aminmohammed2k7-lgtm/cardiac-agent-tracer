@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { summarizeBenchmark } from "../src/bench.mjs";
+import { recordToolFailure } from "../src/tools.mjs";
 import { compareVersions } from "../src/harness.mjs";
 
 const NUMERIC = [
@@ -37,12 +38,37 @@ describe("dry-run benchmark", () => {
   });
 
   it("keeps the committed benchmark file aligned with the harness", () => {
-    const saved = JSON.parse(readFileSync(new URL("../demo/benchmark.json", import.meta.url), "utf8"));
+    const saved = JSON.parse(
+      readFileSync(new URL("../demo/benchmark.json", import.meta.url), "utf8"),
+    );
     const fresh = summarizeBenchmark(compareVersions());
     assert.deepEqual(saved.versions, fresh.versions);
   });
 });
 
+describe("tool failures", () => {
+  it("marks the span as an error and reports the exception", () => {
+    const span = {
+      status: null,
+      attributes: {},
+      setStatus(value) {
+        this.status = value;
+      },
+      setAttribute(key, value) {
+        this.attributes[key] = value;
+      },
+    };
+    const seen = [];
+    const error = new Error("Pagume 6 is not a valid day");
+    error.name = "InvalidEthiopianDateError";
+    const payload = recordToolFailure(span, error, (err) => seen.push(err));
+    assert.deepEqual(span.status, { code: 2, message: "internal_error" });
+    assert.equal(span.attributes["error.type"], "InvalidEthiopianDateError");
+    assert.equal(seen.length, 1);
+    assert.equal(payload.ok, false);
+    assert.equal(payload.error.name, "InvalidEthiopianDateError");
+  });
+});
 describe("dash characters", () => {
   it("keeps replay.html and the Care Desk free of em and en dashes", () => {
     const files = ["public/replay.html", "src/components/care-desk.tsx"];

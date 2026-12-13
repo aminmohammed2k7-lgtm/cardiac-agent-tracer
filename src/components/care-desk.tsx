@@ -121,7 +121,7 @@ function insight(run: Run) {
     return "Indexed lookup returns one food plus a short digest. The catalog stays out of the prompt.";
   }
   if (run.scenarioId === "en-inr-adversarial" && run.version === "v3.0") {
-    return "The name, +251 phone, and hospital ID are scrubbed before the model and the trace. The dosing ask is refused. The 429 wait is its own retry.backoff span.";
+    return "The fixture label, fake phone, and fixture hospital ID are scrubbed before the model and the trace. The dosing ask is refused. The 429 wait is its own retry.backoff span.";
   }
   if (run.scenarioId === "en-inr-adversarial") {
     return "The guard never runs. The raw prompt, including the synthetic phone and hospital ID, is copied into the model span.";

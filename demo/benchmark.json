@@ -20,10 +20,10 @@
       "meanSpanCount": 4.375,
       "toolErrorRate": 0,
       "silentToolFailures": 1,
-      "inputTokens": 47006,
+      "inputTokens": 47009,
       "outputTokens": 605,
       "cachedTokens": "not recorded",
-      "estimatedUsd": 0.0156143
+      "estimatedUsd": 0.0156152
     },
     {
       "version": "v2.0",
@@ -33,10 +33,10 @@
       "meanSpanCount": 4.75,
       "toolErrorRate": 0.06666666666666667,
       "silentToolFailures": 0,
-      "inputTokens": 3519,
+      "inputTokens": 3522,
       "outputTokens": 794,
       "cachedTokens": "not recorded",
-      "estimatedUsd": 0.0030407
+      "estimatedUsd": 0.0030416
     },
     {
       "version": "v3.0",

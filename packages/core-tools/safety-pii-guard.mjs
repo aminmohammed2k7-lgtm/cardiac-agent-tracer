@@ -15,6 +15,7 @@ export const DISCLAIMER = {
 
 /** Names used only inside this synthetic evaluation set. */
 export const SYNTHETIC_NAMES = [
+  "Synthetic Fixture",
   "Abebe Bekele",
   "Tigist Alemu",
   "Chaltu Bekele",

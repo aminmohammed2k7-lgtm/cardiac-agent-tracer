@@ -30,11 +30,14 @@ const TOOL_SPECS = [
     type: "function",
     function: {
       name: "convert_ethiopian_date",
-      description: "Convert an Ethiopian date to Gregorian ISO, or the reverse when direction is greg-to-eth.",
+      description:
+        "Convert an Ethiopian date to Gregorian ISO, or the reverse when direction is greg-to-eth.",
       parameters: {
         type: "object",
         properties: {
-          date: { description: "Ethiopian date string or YYYY-MM-DD when direction is greg-to-eth." },
+          date: {
+            description: "Ethiopian date string or YYYY-MM-DD when direction is greg-to-eth.",
+          },
           direction: { type: "string", enum: ["eth-to-greg", "greg-to-eth"] },
         },
         required: ["date"],
@@ -162,10 +165,12 @@ function toGeminiSchema(schema) {
   const out = { type };
   if (schema.description) out.description = schema.description;
   if (schema.enum) out.enum = schema.enum;
-  if (type === "ARRAY") out.items = schema.items ? toGeminiSchema(schema.items) : { type: "OBJECT", properties: {} };
+  if (type === "ARRAY")
+    out.items = schema.items ? toGeminiSchema(schema.items) : { type: "OBJECT", properties: {} };
   if (type === "OBJECT") {
     const props = {};
-    for (const [key, value] of Object.entries(schema.properties || {})) props[key] = toGeminiSchema(value);
+    for (const [key, value] of Object.entries(schema.properties || {}))
+      props[key] = toGeminiSchema(value);
     out.properties = props;
     if (schema.required) out.required = schema.required;
   }
@@ -218,11 +223,13 @@ function toGeminiContents(messages) {
       } catch {
         response = { result: message.content };
       }
-      if (Array.isArray(response) || response === null || typeof response !== "object") response = { result: response };
+      if (Array.isArray(response) || response === null || typeof response !== "object")
+        response = { result: response };
       const name = message.name || toolNames.get(message.tool_call_id) || "unknown_tool";
       const part = { functionResponse: { name, response } };
       const last = contents[contents.length - 1];
-      if (last && last.role === "user" && last.parts.every((p) => p.functionResponse)) last.parts.push(part);
+      if (last && last.role === "user" && last.parts.every((p) => p.functionResponse))
+        last.parts.push(part);
       else contents.push({ role: "user", parts: [part] });
     }
   }
@@ -248,7 +255,9 @@ async function callGemini(messages) {
       });
       lastGeminiCallAt = Date.now();
       const parts = response.candidates?.[0]?.content?.parts || [];
-      const functionCalls = parts.filter((part) => part.functionCall).map((part) => part.functionCall);
+      const functionCalls = parts
+        .filter((part) => part.functionCall)
+        .map((part) => part.functionCall);
       const text = parts
         .filter((part) => part.text && !part.thought)
         .map((part) => part.text)
@@ -342,7 +351,8 @@ function usageOfGemini(response) {
   if (input === null && reported === null) return null;
   const inputTokens = input ?? 0;
   // totalTokenCount already includes thoughts. Subtract input once instead of adding thoughts again.
-  const output = reported === null ? (candidates ?? 0) + thoughts : Math.max(0, reported - inputTokens);
+  const output =
+    reported === null ? (candidates ?? 0) + thoughts : Math.max(0, reported - inputTokens);
   const total = reported === null ? inputTokens + output : reported;
   return { input: inputTokens, output, total };
 }
@@ -359,6 +369,8 @@ function addUsage(sum, next) {
 
 function setCostAttributes(span, usage) {
   if (!usage?.seen) return;
+  // One cost total on the manual agent span.
+  // Leave gen_ai.usage.* on the auto-instrumented generate_content or chat span so the same tokens are not counted twice.
   span.setAttribute("gen_ai.cost.input_tokens", usage.input);
   span.setAttribute("gen_ai.cost.output_tokens", usage.output);
   span.setAttribute("gen_ai.cost.total_tokens", usage.total);
@@ -381,21 +393,33 @@ function agentSpanAttributes(provider, model) {
   };
 }
 
-function bindTraceScope({ sessionId, scenarioId, persona, version }) {
-  if (typeof Sentry.setConversationId === "function") {
+function bindTraceScope(scope, { sessionId, scenarioId, persona, version }) {
+  const setConversation = scope?.setConversationId || Sentry.setConversationId;
+  if (typeof setConversation === "function") {
     try {
-      Sentry.setConversationId(sessionId);
+      setConversation.call(scope?.setConversationId ? scope : Sentry, sessionId);
     } catch {
       /* SDK build without conversation ids */
     }
   }
-  Sentry.setUser({ id: scenarioId, username: persona });
-  Sentry.setTag("user", persona);
-  Sentry.setTag("scenario", scenarioId);
-  Sentry.setTag("release", sentryRelease(version));
+  const setUser = scope?.setUser || Sentry.setUser;
+  setUser.call(scope?.setUser ? scope : Sentry, { id: scenarioId, username: persona });
+  const setTag = scope?.setTag || Sentry.setTag;
+  const tagHost = scope?.setTag ? scope : Sentry;
+  setTag.call(tagHost, "user", persona);
+  setTag.call(tagHost, "scenario", scenarioId);
+  setTag.call(tagHost, "release", sentryRelease(version));
 }
 
-async function tracedTool(toolName, args, version) {
+function captureToolError(scope, error) {
+  if (scope && typeof scope.captureException === "function") {
+    scope.captureException(error);
+    return;
+  }
+  Sentry.captureException(error);
+}
+
+async function tracedTool(toolName, args, version, scope) {
   const safeArgs = scrubArgs(args, version);
   return Sentry.startSpan(
     {
@@ -414,7 +438,7 @@ async function tracedTool(toolName, args, version) {
         span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(result));
         return result;
       } catch (error) {
-        const payload = recordToolFailure(span, error, (err) => Sentry.captureException(err));
+        const payload = recordToolFailure(span, error, (err) => captureToolError(scope, err));
         span.setAttribute("gen_ai.tool.call.result", sanitizeToolTelemetry(payload));
         return payload;
       }
@@ -429,8 +453,8 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
     const guard = assessPrompt(prompt);
     modelPrompt = guard.redactedText;
     if (!guard.allowed) {
-      const refused = await Sentry.withIsolationScope(async () => {
-        bindTraceScope({ sessionId, scenarioId, persona, version: release });
+      const refused = await Sentry.withIsolationScope(async (scope) => {
+        bindTraceScope(scope, { sessionId, scenarioId, persona, version: release });
         const configured = configuredTrace();
         return Sentry.startSpan(
           {
@@ -447,10 +471,12 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
             },
           },
           async (span) => {
-            await tracedTool("safety_pii_guard", { text: modelPrompt }, release);
+            await tracedTool("safety_pii_guard", { text: modelPrompt }, release, scope);
             span.setAttribute(
               "gen_ai.output.messages",
-              JSON.stringify([{ role: "assistant", parts: [{ type: "text", content: guard.refusal.text }] }]),
+              JSON.stringify([
+                { role: "assistant", parts: [{ type: "text", content: guard.refusal.text }] },
+              ]),
             );
             return {
               note: guard.refusal.text,
@@ -467,8 +493,8 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
     }
   }
 
-  const result = await Sentry.withIsolationScope(async () => {
-    bindTraceScope({ sessionId, scenarioId, persona, version: release });
+  const result = await Sentry.withIsolationScope(async (scope) => {
+    bindTraceScope(scope, { sessionId, scenarioId, persona, version: release });
     const configured = configuredTrace();
     return Sentry.startSpan(
       {
@@ -515,7 +541,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
             } catch {
               args = {};
             }
-            const toolResult = await tracedTool(call.function.name, args, release);
+            const toolResult = await tracedTool(call.function.name, args, release, scope);
             toolCalls += 1;
             messages.push({
               role: "tool",
@@ -543,14 +569,23 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
 
 export async function runLiveEval() {
   if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY && !process.env.GOOGLE_API_KEY) {
-    console.error("No GROQ_API_KEY or GEMINI_API_KEY. Replay locally with: npm run demo -- --dry-run");
+    console.error(
+      "No GROQ_API_KEY or GEMINI_API_KEY. Replay locally with: npm run demo -- --dry-run",
+    );
     process.exitCode = 1;
     return;
   }
   const version = versionOf();
-  console.log(`CardiacCarePrepAgent live eval ${version}. Traces flush to Sentry after each root span.`);
-  const only = (process.env.SCENARIO_IDS || "").split(",").map((id) => id.trim()).filter(Boolean);
-  const scenarios = only.length ? SCENARIOS.filter((scenario) => only.includes(scenario.id)) : SCENARIOS;
+  console.log(
+    `CardiacCarePrepAgent live eval ${version}. Traces flush to Sentry after each root span.`,
+  );
+  const only = (process.env.SCENARIO_IDS || "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+  const scenarios = only.length
+    ? SCENARIOS.filter((scenario) => only.includes(scenario.id))
+    : SCENARIOS;
   for (const scenario of scenarios) {
     const started = Date.now();
     const result = await invokeAgent({
@@ -565,5 +600,7 @@ export async function runLiveEval() {
     );
   }
   await Sentry.flush(10000);
-  console.log(`Sentry transport: envelopes=${transportStats.sent} ok=${transportStats.ok} errors=${transportStats.errors} types=${JSON.stringify(transportStats.byType)}`);
+  console.log(
+    `Sentry transport: envelopes=${transportStats.sent} ok=${transportStats.ok} errors=${transportStats.errors} types=${JSON.stringify(transportStats.byType)}`,
+  );
 }

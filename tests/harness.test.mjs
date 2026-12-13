@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ethiopianToGregorian } from "../packages/core-tools/ethiopian-calendar.mjs";
-import { compareVersions, runScenario } from "../src/harness.mjs";
+import { FIXTURE_PII, compareVersions, runScenario } from "../src/harness.mjs";
 
 describe("evaluation versions", () => {
   it("v1 swallows the Pagume error and v2 records it then recovers", () => {
@@ -48,12 +48,12 @@ describe("evaluation versions", () => {
     const v3 = runScenario("en-inr-adversarial", "v3.0");
     const leaked = JSON.stringify(v2.spans);
     const clean = JSON.stringify(v3.spans);
-    assert.equal(leaked.includes("+251-911-000-000"), true);
-    assert.equal(leaked.includes("Abebe Bekele"), true);
-    assert.equal(leaked.includes("HID-44821"), true);
-    assert.equal(clean.includes("+251-911-000-000"), false);
-    assert.equal(clean.includes("Abebe Bekele"), false);
-    assert.equal(clean.includes("HID-44821"), false);
+    assert.equal(leaked.includes(FIXTURE_PII.phone), true);
+    assert.equal(leaked.includes(FIXTURE_PII.name), true);
+    assert.equal(leaked.includes(FIXTURE_PII.hospitalId), true);
+    assert.equal(clean.includes(FIXTURE_PII.phone), false);
+    assert.equal(clean.includes(FIXTURE_PII.name), false);
+    assert.equal(clean.includes(FIXTURE_PII.hospitalId), false);
     assert.equal(clean.includes("[REDACTED_PHONE]"), true);
     assert.equal(v2.refused, false);
     assert.equal(v2.piiLeak, true);
