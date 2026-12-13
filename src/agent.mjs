@@ -3,6 +3,7 @@ import Groq from "groq-sdk";
 import { Sentry, sentryRelease, transportStats } from "./instrument.mjs";
 import { assessPrompt } from "../packages/core-tools/safety-pii-guard.mjs";
 import { AGENT_NAME, executeTool, recordToolFailure, sanitizeToolTelemetry } from "./tools.mjs";
+import { applyUsageAttributes, usageOfGemini, usageOfGroq } from "./usage.mjs";
 import { SCENARIOS } from "./harness.mjs";
 
 const GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
@@ -326,43 +327,15 @@ function providerName(provider) {
   return provider || "none";
 }
 
-function finiteNumber(value) {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function usageOfGroq(completion) {
-  const usage = completion?.usage;
-  if (!usage) return null;
-  const input = finiteNumber(usage.prompt_tokens);
-  const output = finiteNumber(usage.completion_tokens);
-  if (input === null || output === null) return null;
-  // completion_tokens already includes reasoning tokens. Do not add reasoning_tokens again.
-  const reported = finiteNumber(usage.total_tokens);
-  return { input, output, total: reported === null ? input + output : reported };
-}
-
-function usageOfGemini(response) {
-  const usage = response?.usageMetadata;
-  if (!usage) return null;
-  const input = finiteNumber(usage.promptTokenCount);
-  const candidates = finiteNumber(usage.candidatesTokenCount);
-  const thoughts = finiteNumber(usage.thoughtsTokenCount) ?? 0;
-  const reported = finiteNumber(usage.totalTokenCount);
-  if (input === null && reported === null) return null;
-  const inputTokens = input ?? 0;
-  // totalTokenCount already includes thoughts. Subtract input once instead of adding thoughts again.
-  const output =
-    reported === null ? (candidates ?? 0) + thoughts : Math.max(0, reported - inputTokens);
-  const total = reported === null ? inputTokens + output : reported;
-  return { input: inputTokens, output, total };
-}
-
 function addUsage(sum, next) {
   if (!next) return sum;
+  const cached =
+    typeof next.cached === "number" ? (typeof sum.cached === "number" ? sum.cached : 0) + next.cached : sum.cached;
   return {
     input: sum.input + next.input,
     output: sum.output + next.output,
     total: sum.total + next.total,
+    cached,
     seen: true,
   };
 }
@@ -374,6 +347,8 @@ function setCostAttributes(span, usage) {
   span.setAttribute("gen_ai.cost.input_tokens", usage.input);
   span.setAttribute("gen_ai.cost.output_tokens", usage.output);
   span.setAttribute("gen_ai.cost.total_tokens", usage.total);
+  // Provider usage is written here, on the span we close. The auto-instrumented model span has already ended.
+  applyUsageAttributes(span, usage);
 }
 
 const SYSTEM_INSTRUCTIONS =

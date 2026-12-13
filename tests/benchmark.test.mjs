@@ -84,8 +84,18 @@ describe("replay copies", () => {
         count += 1;
       }
       assert.equal(count, 2);
-      assert.equal(html.includes("Cardiac Agent Tracer"), true);
-      assert.equal(html.includes("__BENCHMARK_JSON__"), false);
+      assert.equal(html.includes("$0.30"), true);
+      assert.equal(html.includes("$2.50"), true);
+      assert.equal(html.includes("gemini-3.5-flash-lite"), true);
+      assert.equal(html.includes("openai/gpt-oss-120b"), true);
+      assert.equal(html.includes("</script>.50"), false);
+      assert.equal(html.includes("gen_ai.execute_tool"), true);
+      assert.equal(html.includes("6.7% (1/15)"), true);
+      assert.equal(html.includes("6.3% (1/16)"), true);
+      assert.equal(html.includes("https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer"), true);
+      assert.equal(html.includes("ac70daed68ee4f658795ec9ef1b706ca"), true);
+      assert.equal(html.includes("35cb9be71cd645678dfc9436aba71ccc"), true);
+      assert.equal(html.includes("8012c2e5f5f34c37b724355bc46c48a6"), true);
     }
   });
 });

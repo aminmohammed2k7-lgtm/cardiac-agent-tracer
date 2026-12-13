@@ -61,7 +61,12 @@
         --clay-soft: #3a241f;
       }
       :root[data-theme="light"] { color-scheme: light; }
-      .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 1rem; }
+      .hero { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
+      @media (min-width: 800px) { .hero { grid-template-columns: repeat(3, 1fr); } }
+      .hero a { display: block; color: inherit; text-decoration: none; }
+      .hero a:hover { border-color: var(--leaf); }
+      .story { margin: 0.9rem 0 0; padding-left: 1.2rem; max-width: 46rem; }
+      .story li { margin: 0.35rem 0; }
       .theme, .sentry-input {
         min-height: 2.75rem;
         border: 1px solid var(--line);
@@ -201,24 +206,62 @@
       <p class="kicker">Care-prep desk <span>Synthetic drill</span></p>
       <h1>Cardiac Agent Tracer</h1>
       <p class="lede">
-        Dry-run replay of the care-prep agent. Compare v1.0, v2.0, and v3.0 on the same drill. No API keys.
-        Not a medical device. Consult your clinician.
+        Dry-run replay of the care-prep agent. Compare v1.0, v2.0, and v3.0 on the same drill. No API keys. No DSN is stored on this page.
       </p>
-      <p class="warn">Not a medical device. Consult your clinician. Nothing here chooses, skips, or changes a dose.</p>
+      <p class="warn">Synthetic care-prep drill. Not a medical device; consult your clinician. Nothing here chooses, skips, or changes a dose.</p>
       <div class="toolbar">
         <button type="button" id="theme">Use dark</button>
+        <a href="https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer">GitHub repo</a>
         <label class="muted" for="sentry-base">Sentry org URL, optional</label>
         <input id="sentry-base" class="sentry-input" type="url" inputmode="url" placeholder="https://org.sentry.io" autocomplete="off" />
       </div>
+      <div class="hero" id="hero">__HERO__</div>
       <p id="status" class="muted"></p>
     </header>
     <main>
+      <section class="section" id="dry-run" aria-label="Dry-run benchmark">
+        <h2>Dry-run benchmark</h2>
+        <p class="muted" style="margin-top: 0.35rem">Table 1. All 8 drills, aggregate</p>
+        <div id="story">__STORY__</div>
+        <p id="bench-note" class="muted" style="margin-top: 0.4rem; max-width: 46rem"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Version</th>
+                <th>Scenarios</th>
+                <th>Median ms</th>
+                <th>P95 ms</th>
+                <th>Mean spans</th>
+                <th>Tool error rate</th>
+                <th>Silent failures</th>
+                <th>In tok</th>
+                <th>Out tok</th>
+                <th>Cached</th>
+                <th>Gemini USD</th>
+                <th>Groq USD</th>
+              </tr>
+            </thead>
+            <tbody id="benchmark">__BENCHMARK_ROWS__</tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" aria-label="Live trace ids">
+        <h2>Live Sentry trace IDs</h2>
+        <p class="muted" style="margin-top: 0.4rem; max-width: 46rem">
+          Three IDs are committed. The rest are pending live capture. Paste an org URL to turn a known ID into a link. No DSN is stored on this page.
+          Live tokens for v2.0 am-pagume-repair were not recorded. This page does not invent them.
+        </p>
+        <div id="traces" class="trace-list">__TRACE_ROWS__</div>
+      </section>
+
       <section class="section" aria-label="Judge drills">
         <div class="section-head">
           <h2>Open a drill</h2>
           <p class="muted">One click, same recording</p>
         </div>
-        <div id="judge" class="grid-3"></div>
+        <div id="judge" class="grid-3">__JUDGE_ROWS__</div>
       </section>
 
       <section class="section" aria-label="Version comparison">
@@ -256,11 +299,11 @@
               <span class="ink">gen_ai.invoke_agent</span>
               <span class="navy">gen_ai.generate_content</span>
               <span class="chat">gen_ai.chat</span>
-              <span class="date">convert_ethiopian_date</span>
-              <span class="bpg">next_bpg_due</span>
-              <span class="adhere">summarize_bpg_adherence</span>
-              <span class="diet">check_warfarin_diet_reference</span>
-              <span class="guard">safety_pii_guard</span>
+              <span class="date">gen_ai.execute_tool · convert_ethiopian_date</span>
+              <span class="bpg">gen_ai.execute_tool · next_bpg_due</span>
+              <span class="adhere">gen_ai.execute_tool · summarize_bpg_adherence</span>
+              <span class="diet">gen_ai.execute_tool · check_warfarin_diet_reference</span>
+              <span class="guard">gen_ai.execute_tool · safety_pii_guard</span>
               <span class="clay">retry.backoff</span>
             </div>
             <div id="waterfall"></div>
@@ -276,46 +319,9 @@
         <div id="v1v3" class="grid-2"></div>
       </section>
 
-      <section class="section" aria-label="Dry-run benchmark">
-        <h2>Dry-run benchmark</h2>
-        <p id="bench-note" class="muted" style="margin-top: 0.4rem; max-width: 46rem"></p>
-        <p class="insight" style="margin-top: 0.75rem">
-          Live trace, not this dry-run table: v3.0 en-inr-adversarial is 2 spans, 0.36 ms, 0 LLM tokens, estimated cost $0.00.
-          v2.0 am-pagume-repair is 12 spans and 20.97 s. Live tokens for that trace were not recorded.
-        </p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Version</th>
-                <th>Scenarios</th>
-                <th>Median ms</th>
-                <th>P95 ms</th>
-                <th>Mean spans</th>
-                <th>Tool error rate</th>
-                <th>Silent failures</th>
-                <th>In tok</th>
-                <th>Out tok</th>
-                <th>Cached</th>
-                <th>Gemini USD</th>
-                <th>Groq USD</th>
-              </tr>
-            </thead>
-            <tbody id="benchmark"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="section" aria-label="Live trace ids">
-        <h2>Live Sentry trace IDs</h2>
-        <p class="muted" style="margin-top: 0.4rem; max-width: 46rem">
-          Three IDs are committed. The rest are pending live capture. Paste an org URL to turn a known ID into a link. No DSN is stored on this page.
-        </p>
-        <div id="traces" class="trace-list"></div>
-      </section>
-
-      <section class="section">
+      <section class="section" aria-label="Version cost">
         <h2>What the three versions cost</h2>
+        <p class="muted" style="margin-top: 0.35rem">Table 2. Selected totals for the same eight drills</p>
         <p id="cost-note" class="muted" style="margin-top: 0.4rem; max-width: 42rem"></p>
         <div id="token-bars" class="bars"></div>
         <table>
@@ -333,7 +339,7 @@
               <th>Errors</th>
             </tr>
           </thead>
-          <tbody id="summary"></tbody>
+          <tbody id="summary">__SUMMARY_ROWS__</tbody>
         </table>
         <p class="muted" style="margin-top: 1.5rem">
           Inspired by
@@ -342,8 +348,9 @@
         </p>
       </section>
     </main>
-    <script type="application/json" id="benchmark-data">__BENCHMARK_JSON__</script>.50 per 1M output tokens. Cached input is $0.03 per 1M, but cached tokens were not recorded, so that rate was not applied.","versions":[{"version":"v1.0","scenarioCount":8,"medianDurationMs":211,"p95DurationMs":950,"meanSpanCount":4.375,"toolErrorRate":0,"silentToolFailures":1,"inputTokens":47006,"outputTokens":605,"cachedTokens":"not recorded","estimatedUsd":0.0156143},{"version":"v2.0","scenarioCount":8,"medianDurationMs":218,"p95DurationMs":786,"meanSpanCount":4.75,"toolErrorRate":0.06666666666666667,"silentToolFailures":0,"inputTokens":3519,"outputTokens":794,"cachedTokens":"not recorded","estimatedUsd":0.0030407},{"version":"v3.0","scenarioCount":8,"medianDurationMs":261,"p95DurationMs":1014,"meanSpanCount":5.125,"toolErrorRate":0.0625,"silentToolFailures":0,"inputTokens":3878,"outputTokens":752,"cachedTokens":"not recorded","estimatedUsd":0.0030434}]}</script>.50 per 1M output tokens. Cached input is $0.03 per 1M, but cached tokens were not recorded, so that rate was not applied.","versions":[{"version":"v1.0","scenarioCount":8,"medianDurationMs":211,"p95DurationMs":950,"meanSpanCount":4.375,"toolErrorRate":0,"silentToolFailures":1,"inputTokens":47006,"outputTokens":605,"cachedTokens":"not recorded","estimatedUsd":0.0156143},{"version":"v2.0","scenarioCount":8,"medianDurationMs":218,"p95DurationMs":786,"meanSpanCount":4.75,"toolErrorRate":0.06666666666666667,"silentToolFailures":0,"inputTokens":3519,"outputTokens":794,"cachedTokens":"not recorded","estimatedUsd":0.0030407},{"version":"v3.0","scenarioCount":8,"medianDurationMs":261,"p95DurationMs":1014,"meanSpanCount":5.125,"toolErrorRate":0.0625,"silentToolFailures":0,"inputTokens":3878,"outputTokens":752,"cachedTokens":"not recorded","estimatedUsd":0.0030434}]}</script>
+    <script type="application/json" id="benchmark-data">__BENCHMARK_JSON__</script>
     <script type="application/json" id="replay-snapshot">__SNAPSHOT_JSON__</script>
+
     <script>
       const LANG = { en: "English", am: "Amharic", om: "Afaan Oromo" };
       const JUDGE = [
@@ -402,18 +409,23 @@
         return "";
       }
 
+      function spanMetaTone(tool) {
+        if (tool === "convert_ethiopian_date") return "date";
+        if (tool === "next_bpg_due") return "bpg";
+        if (tool === "summarize_bpg_adherence") return "adhere";
+        if (tool === "check_warfarin_diet_reference") return "diet";
+        if (tool === "safety_pii_guard") return "guard";
+        return "leaf";
+      }
+
       function spanMeta(span) {
         const tool = toolName(span);
         if (span.op === "gen_ai.generate_content") return { label: "gen_ai.generate_content", tone: "navy" };
-        if (tool === "convert_ethiopian_date") return { label: "convert_ethiopian_date", tone: "date" };
-        if (tool === "next_bpg_due") return { label: "next_bpg_due", tone: "bpg" };
-        if (tool === "summarize_bpg_adherence") return { label: "summarize_bpg_adherence", tone: "adhere" };
-        if (tool === "check_warfarin_diet_reference") return { label: "check_warfarin_diet_reference", tone: "diet" };
-        if (tool === "safety_pii_guard") return { label: "safety_pii_guard", tone: "guard" };
+        if (tool) return { label: "gen_ai.execute_tool · " + tool, tone: spanMetaTone(tool) };
         if (span.op === "retry.backoff") return { label: "retry.backoff", tone: "clay" };
         if (span.op === "gen_ai.chat") return { label: "gen_ai.chat", tone: "chat" };
         if (span.op === "gen_ai.invoke_agent") return { label: "gen_ai.invoke_agent", tone: "ink" };
-        return { label: tool || span.op, tone: "leaf" };
+        return { label: span.op, tone: "leaf" };
       }
 
       function guardLabel(run) {
@@ -708,16 +720,12 @@
             row.toolCalls,
             formatInt(row.inputTokens),
             formatInt(row.outputTokens),
-            row.estimatedCostUsd.toFixed(6),
-            Number.isFinite(row.estimatedGroqUsd) ? row.estimatedGroqUsd.toFixed(6) : "not recorded",
+            { text: moneyText(row.estimatedCostUsd), title: moneyTitle(row.estimatedCostUsd) },
+            { text: moneyText(row.estimatedGroqUsd), title: moneyTitle(row.estimatedGroqUsd) },
             row.piiLeaks,
             row.toolErrors,
           ];
-          for (const cell of cells) {
-            const td = document.createElement("td");
-            td.textContent = String(cell);
-            tr.appendChild(td);
-          }
+          appendCells(tr, cells);
           summary.appendChild(tr);
         }
         const side = document.querySelector("#v1v3");
@@ -825,6 +833,27 @@
         return card;
       }
 
+      function moneyText(value) {
+        return Number.isFinite(value) ? "$" + value.toFixed(4) : "not recorded";
+      }
+
+      function moneyTitle(value) {
+        return Number.isFinite(value) ? value.toFixed(8) : "";
+      }
+
+      function appendCells(tr, cells) {
+        for (const cell of cells) {
+          const td = document.createElement("td");
+          if (cell && typeof cell === "object") {
+            td.textContent = cell.text;
+            if (cell.title) td.title = cell.title;
+          } else {
+            td.textContent = String(cell);
+          }
+          tr.appendChild(td);
+        }
+      }
+
       function renderBenchmark() {
         const note = document.querySelector("#bench-note");
         const body = document.querySelector("#benchmark");
@@ -836,7 +865,7 @@
         note.textContent = benchmark.costNote;
         for (const row of benchmark.versions) {
           const tr = document.createElement("tr");
-          const rate = Number.isFinite(row.toolErrorRate) ? (row.toolErrorRate * 100).toFixed(2) + "%" : "not recorded";
+          const rate = row.toolErrorLabel || (Number.isFinite(row.toolErrorRate) ? (row.toolErrorRate * 100).toFixed(1) + "%" : "not recorded");
           const cells = [
             row.version,
             row.scenarioCount,
@@ -848,14 +877,10 @@
             formatInt(row.inputTokens),
             formatInt(row.outputTokens),
             "not recorded",
-            Number.isFinite(row.estimatedUsd) ? row.estimatedUsd.toFixed(6) : "not recorded",
-            Number.isFinite(row.groqEstimatedUsd) ? row.groqEstimatedUsd.toFixed(6) : "not recorded",
+            { text: moneyText(row.estimatedUsd), title: moneyTitle(row.estimatedUsd) },
+            { text: moneyText(row.groqEstimatedUsd), title: moneyTitle(row.groqEstimatedUsd) },
           ];
-          for (const cell of cells) {
-            const td = document.createElement("td");
-            td.textContent = String(cell);
-            tr.appendChild(td);
-          }
+          appendCells(tr, cells);
           body.appendChild(tr);
         }
       }

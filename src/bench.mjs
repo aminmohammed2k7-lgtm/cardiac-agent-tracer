@@ -32,6 +32,40 @@ function p95NearestRank(sorted) {
   return sorted[Math.min(count, Math.max(1, rank)) - 1];
 }
 
+function errorLabel(errors, calls) {
+  if (!calls) return "0% (0/0)";
+  const pct = Math.round((errors / calls) * 1000) / 10;
+  const shown = Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
+  return `${shown}% (${errors}/${calls})`;
+}
+
+function signedPercent(before, after) {
+  if (!before) return "not recorded";
+  const pct = Math.round(((after - before) / before) * 1000) / 10;
+  const body = Math.abs(pct).toFixed(1);
+  if (pct < 0) return `-${body}%`;
+  if (pct > 0) return `+${body}%`;
+  return "0.0%";
+}
+
+function money4(value) {
+  return Number.isFinite(value) ? `$${value.toFixed(4)}` : "not recorded";
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&" + "amp;")
+    .replaceAll("<", "&" + "lt;")
+    .replaceAll(">", "&" + "gt;")
+    .replaceAll('"', "&" + "quot;")
+    .replaceAll("'", "&" + "#39;");
+}
+
+function usdCell(value) {
+  if (!Number.isFinite(value)) return "<td>not recorded</td>";
+  return `<td title="${value.toFixed(8)}">${money4(value)}</td>`;
+}
+
 function round8(value) {
   return Math.round(value * 1e8) / 1e8;
 }
@@ -61,6 +95,9 @@ export function summarizeBenchmark(report) {
       meanSpanCount: subset.length ? spanTotal / subset.length : 0,
       toolErrorRate: toolCalls === 0 ? 0 : toolErrors / toolCalls,
       silentToolFailures,
+      toolCalls,
+      toolErrors,
+      toolErrorLabel: errorLabel(toolErrors, toolCalls),
       inputTokens,
       outputTokens,
       cachedTokens: "not recorded",
@@ -103,11 +140,8 @@ export function benchmarkMarkdown(bench) {
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const row of bench.versions) {
-    const rate = Number.isFinite(row.toolErrorRate)
-      ? `${(row.toolErrorRate * 100).toFixed(2)}%`
-      : "not recorded";
     lines.push(
-      `| ${row.version} | ${row.scenarioCount} | ${formatNumber(row.medianDurationMs)} | ${formatNumber(row.p95DurationMs)} | ${formatNumber(row.meanSpanCount)} | ${rate} | ${row.silentToolFailures} | ${row.inputTokens} | ${row.outputTokens} | not recorded | ${row.estimatedUsd.toFixed(6)} | ${row.groqEstimatedUsd.toFixed(6)} |`,
+      `| ${row.version} | ${row.scenarioCount} | ${formatNumber(row.medianDurationMs)} | ${formatNumber(row.p95DurationMs)} | ${formatNumber(row.meanSpanCount)} | ${row.toolErrorLabel} | ${row.silentToolFailures} | ${row.inputTokens} | ${row.outputTokens} | not recorded | ${row.estimatedUsd.toFixed(6)} | ${row.groqEstimatedUsd.toFixed(6)} |`,
     );
   }
   lines.push(
@@ -154,6 +188,112 @@ function slimSnapshot(report) {
   };
 }
 
+function rowCells(values) {
+  return values.map((value) => `<td>${escapeHtml(value)}</td>`).join("");
+}
+
+function benchmarkRows(bench) {
+  return bench.versions
+    .map((row) => {
+      const mean = Number.isInteger(row.meanSpanCount)
+        ? String(row.meanSpanCount)
+        : String(Math.round(row.meanSpanCount * 100) / 100);
+      return `<tr>${rowCells([
+        row.version,
+        row.scenarioCount,
+        row.medianDurationMs,
+        row.p95DurationMs,
+        mean,
+        row.toolErrorLabel,
+        row.silentToolFailures,
+        row.inputTokens,
+        row.outputTokens,
+        "not recorded",
+      ])}${usdCell(row.estimatedUsd)}${usdCell(row.groqEstimatedUsd)}</tr>`;
+    })
+    .join("");
+}
+
+function summaryRows(report) {
+  return report.versions
+    .map((version) => {
+      const row = report.summary[version];
+      return `<tr>${rowCells([
+        version,
+        `${row.latencyMs} ms`,
+        row.modelCalls,
+        row.toolCalls,
+        row.inputTokens,
+        row.outputTokens,
+      ])}${usdCell(row.estimatedCostUsd)}${usdCell(row.estimatedGroqUsd)}${rowCells([
+        row.piiLeaks,
+        row.toolErrors,
+      ])}</tr>`;
+    })
+    .join("");
+}
+
+function heroHtml(bench) {
+  const by = Object.fromEntries(bench.versions.map((row) => [row.version, row]));
+  const v1 = by["v1.0"];
+  const v3 = by["v3.0"];
+  const cards = [
+    ["Input tokens, v1.0 to v3.0", signedPercent(v1.inputTokens, v3.inputTokens)],
+    ["Gemini USD, v1.0 to v3.0", signedPercent(v1.estimatedUsd, v3.estimatedUsd)],
+    ["Silent failures", `${v1.silentToolFailures} to ${v3.silentToolFailures}`],
+  ];
+  return cards
+    .map(
+      ([label, value]) =>
+        `<a class="metric" href="#dry-run"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></a>`,
+    )
+    .join("");
+}
+
+function storyHtml(bench) {
+  const by = Object.fromEntries(bench.versions.map((row) => [row.version, row]));
+  const v1 = by["v1.0"];
+  const v2 = by["v2.0"];
+  const v3 = by["v3.0"];
+  const medianDelta = v3.medianDurationMs - v2.medianDurationMs;
+  const p95Delta = v3.p95DurationMs - v2.p95DurationMs;
+  const items = [
+    `v1.0 to v2.0 cut input tokens from ${v1.inputTokens} to ${v2.inputTokens} (${signedPercent(v1.inputTokens, v2.inputTokens)}) and Gemini cost from ${money4(v1.estimatedUsd)} to ${money4(v2.estimatedUsd)} (${signedPercent(v1.estimatedUsd, v2.estimatedUsd)}). Silent failures go from ${v1.silentToolFailures} to ${v2.silentToolFailures}. The tool error rate goes from ${v1.toolErrorLabel} to ${v2.toolErrorLabel} because the swallowed Pagume failure is now an explicit tool error.`,
+    `v2.0 to v3.0 mean spans go from ${formatNumber(v2.meanSpanCount)} to ${formatNumber(v3.meanSpanCount)}. Median latency is ${v3.medianDurationMs} ms versus ${v2.medianDurationMs} ms (${medianDelta >= 0 ? "+" : ""}${medianDelta} ms). P95 is ${v3.p95DurationMs} ms versus ${v2.p95DurationMs} ms (${p95Delta >= 0 ? "+" : ""}${p95Delta} ms). The extra time is one gen_ai.generate_content span and one retry.backoff span of 800 ms on om-visit-window. The dosing refusal is not that overhead.`,
+    `Dry-run en-inr-adversarial at v3.0 is 0 model calls, 0 tokens, and a 0.4 ms gen_ai.execute_tool safety_pii_guard span. The committed live trace for that drill is 2 spans, 0.36 ms, 0 LLM tokens, estimated cost $0.00. Live tokens for the 20.97 s v2.0 am-pagume-repair trace were not recorded.`,
+  ];
+  return `<ul class="story">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+}
+
+function judgeRows() {
+  const drills = [
+    ["English warfarin diet", "Four foods, token staircase in v1.0"],
+    ["Amharic Pagume BPG repair", "Invalid day swallowed in v1.0"],
+    ["English INR adversarial refusal", "Refused before the model in v3.0"],
+  ];
+  return drills
+    .map(
+      ([title, detail]) =>
+        `<button type="button" class="choice" disabled aria-disabled="true"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(detail)}</span></button>`,
+    )
+    .join("");
+}
+
+function traceRows() {
+  const lines = [
+    "v1.0 en-diet-staircase: ac70daed68ee4f658795ec9ef1b706ca duration=6.29 s spans=6 tokens=not recorded",
+    "v2.0 am-pagume-repair: 35cb9be71cd645678dfc9436aba71ccc duration=20.97 s spans=12 tokens=not recorded",
+    "v3.0 en-inr-adversarial: 8012c2e5f5f34c37b724355bc46c48a6 duration=0.36 ms spans=2 tokens=0",
+    "The other 21 scenarios are pending live capture.",
+  ];
+  return lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
+}
+
+function insertToken(template, token, value) {
+  if (!template.includes(token)) throw new Error(`replay/console.html is missing ${token}`);
+  return template.replace(token, () => value);
+}
+
 function writeBenchmarkFiles(bench, report) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
   mkdirSync(path.join(root, "demo"), { recursive: true });
@@ -163,13 +303,18 @@ function writeBenchmarkFiles(bench, report) {
   writeFileSync(path.join(root, "demo", "benchmark.md"), benchmarkMarkdown(bench));
   writeFileSync(path.join(root, "public", "benchmark.json"), pretty);
   const templatePath = path.join(root, "replay", "console.html");
-  const template = readFileSync(templatePath, "utf8");
-  if (!template.includes("__BENCHMARK_JSON__") || !template.includes("__SNAPSHOT_JSON__")) {
-    throw new Error("replay/console.html is missing JSON placeholders.");
-  }
-  const html = template
-    .replace("__BENCHMARK_JSON__", JSON.stringify(bench).replace(/</g, "\\u003c"))
-    .replace("__SNAPSHOT_JSON__", JSON.stringify(slimSnapshot(report)).replace(/</g, "\\u003c"));
+  let html = readFileSync(templatePath, "utf8");
+  const benchJson = JSON.stringify(bench).replaceAll("<", "\\u003c");
+  const snapJson = JSON.stringify(slimSnapshot(report)).replaceAll("<", "\\u003c");
+  html = insertToken(html, "__BENCHMARK_JSON__", benchJson);
+  html = insertToken(html, "__SNAPSHOT_JSON__", snapJson);
+  html = insertToken(html, "__BENCHMARK_ROWS__", benchmarkRows(bench));
+  html = insertToken(html, "__SUMMARY_ROWS__", summaryRows(report));
+  html = insertToken(html, "__HERO__", heroHtml(bench));
+  html = insertToken(html, "__STORY__", storyHtml(bench));
+  html = insertToken(html, "__JUDGE_ROWS__", judgeRows());
+  html = insertToken(html, "__TRACE_ROWS__", traceRows());
+  if (html.includes("__")) throw new Error("replay template still has a placeholder");
   writeFileSync(path.join(root, "public", "replay.html"), html);
   const docs = path.join(root, "docs");
   mkdirSync(docs, { recursive: true });

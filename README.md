@@ -1,6 +1,6 @@
 # cardiac-agent-tracer
 
-Open the keyless Replay Console from [docs/replay.html](docs/replay.html). No API key and no Sentry DSN. `npm run build:replay` writes identical bytes to [docs/replay.html](docs/replay.html) and [public/replay.html](public/replay.html). GitHub Pages is not enabled on this repository, and no public Vercel URL is recorded.
+Open the keyless Replay Console: [https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html). No API key and no Sentry DSN. The same page is [docs/replay.html](docs/replay.html). `npm run build:replay` writes identical bytes to that file and [public/replay.html](public/replay.html).
 
 ## Dry-run numbers
 
@@ -12,7 +12,13 @@ Open the keyless Replay Console from [docs/replay.html](docs/replay.html). No AP
 | v2.0 | 8 | 218 | 786 | 4.75 | 6.67% | 0 | 3522 | 794 | not recorded | 0.003042 | 0.001124 | not recorded | not recorded | not recorded |
 | v3.0 | 8 | 261 | 1058 | 5 | 6.25% | 0 | 3521 | 720 | not recorded | 0.002856 | 0.001068 | not recorded | not recorded | not recorded |
 
-v3.0 median and P95 include one simulated HTTP 429 on `om-visit-window` (800 ms backoff, then the visit note continues). The dosing refusal, `en-inr-adversarial` at v3.0, is separate: 0 model calls, 0 tokens, and a 0.4 ms `safety_pii_guard` span.
+v3.0 median and P95 include one simulated HTTP 429 on `om-visit-window` (800 ms `retry.backoff`, then the visit note continues). That is +43 ms of median and +272 ms of P95 versus v2.0, and +2 spans on that one drill (`gen_ai.generate_content` for the 429, plus `retry.backoff`). The dosing refusal, `en-inr-adversarial` at v3.0, is separate: 0 model calls, 0 tokens, and a 0.4 ms `gen_ai.execute_tool` guard span.
+
+What the dry-run table is showing:
+
+- v1.0 to v2.0 cuts input tokens from 47009 to 3522 (-92.5%) and Gemini cost from $0.0156 to $0.0030 (-80.5%). Silent failures go from 1 to 0. The tool error rate goes from 0% (0/13) to 6.7% (1/15) because the swallowed Pagume failure is now an explicit tool error.
+- v2.0 to v3.0 keeps indexed lookup. Mean spans go from 4.75 to 5. The higher latency is the simulated 429 above, not a slower refusal.
+- The committed live trace for v3.0 `en-inr-adversarial` is 2 spans, 0.36 ms, 0 LLM tokens, estimated cost $0.00. Live tokens for the 20.97 s v2.0 `am-pagume-repair` trace were not recorded. This repo does not invent them.
 
 Reproduce it with no keys:
 

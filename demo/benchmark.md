@@ -8,8 +8,8 @@ Duration method: Harness latencyMs. Median is the mean of the two central sorted
 
 | Version | Scenarios | Median ms | P95 ms | Mean spans | Tool error rate | Silent tool failures | Input tokens | Output tokens | Cached tokens | Gemini USD | Groq USD (same tokens) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| v1.0 | 8 | 211 | 950 | 4.38 | 0.00% | 1 | 47009 | 605 | not recorded | 0.015615 | 0.007505 |
-| v2.0 | 8 | 218 | 786 | 4.75 | 6.67% | 0 | 3522 | 794 | not recorded | 0.003042 | 0.001124 |
-| v3.0 | 8 | 261 | 1058 | 5 | 6.25% | 0 | 3521 | 720 | not recorded | 0.002856 | 0.001068 |
+| v1.0 | 8 | 211 | 950 | 4.38 | 0% (0/13) | 1 | 47009 | 605 | not recorded | 0.015615 | 0.007505 |
+| v2.0 | 8 | 218 | 786 | 4.75 | 6.7% (1/15) | 0 | 3522 | 794 | not recorded | 0.003042 | 0.001124 |
+| v3.0 | 8 | 261 | 1058 | 5 | 6.3% (1/16) | 0 | 3521 | 720 | not recorded | 0.002856 | 0.001068 |
 
 These figures are dry-run replay numbers from the harness, not live Sentry durations.
