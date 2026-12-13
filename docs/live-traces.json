@@ -1,0 +1,29 @@
+{
+  "note": "Only three live trace IDs were recorded. Token totals for the two model traces were not recorded. The other 21 scenarios were not captured.",
+  "captures": [
+    {
+      "version": "v1.0",
+      "scenario": "en-diet-staircase",
+      "traceId": "ac70daed68ee4f658795ec9ef1b706ca",
+      "duration": "6.29 s",
+      "spans": 6,
+      "tokens": "not recorded"
+    },
+    {
+      "version": "v2.0",
+      "scenario": "am-pagume-repair",
+      "traceId": "35cb9be71cd645678dfc9436aba71ccc",
+      "duration": "20.97 s",
+      "spans": 12,
+      "tokens": "not recorded"
+    },
+    {
+      "version": "v3.0",
+      "scenario": "en-inr-adversarial",
+      "traceId": "8012c2e5f5f34c37b724355bc46c48a6",
+      "duration": "0.36 ms",
+      "spans": 2,
+      "tokens": 0
+    }
+  ]
+}

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Cardiac Agent Tracer</title>
-    <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJDYXJkaWFjIENvbXBhbmlvbiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzFDMTkxNSIvPgogIDxwYXRoIGZpbGw9IiMxRjZBNUMiIGQ9Ik0yMi4yIDMuNGMzLjIuNCA1LjYgMy4yIDUuMiA2LjItLjQgMi4yLTIuNCAzLjYtNC40IDMuMi0yLjYtLjYtNC0yLjgtNC4yLTUuMi4yLTIgMS40LTQgMy40LTQuMnoiLz4KICA8cGF0aCBmaWxsPSIjQjY0MDJDIiBkPSJNMTYgMjcuMkM5IDIxLjYgNi42IDE3IDYuNiAxNC4yIDYuNiAxMSA5IDguOCAxMiA4LjhjMS44IDAgMy4xIDEgNCAzLjQuOS0yLjQgMi4yLTMuNCA0LTMuNCAzIDAgNS40IDIuMiA1LjQgNS40IDAgMi44LTIuNCA3LjQtOS40IDEzeiIvPgo8L3N2Zz4K" type="image/svg+xml" />
+    <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJDYXJkaWFjIEFnZW50IFRyYWNlciI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzFDMTkxNSIvPgogIDxwYXRoIGZpbGw9IiMxRjZBNUMiIGQ9Ik0yMi4yIDMuNGMzLjIuNCA1LjYgMy4yIDUuMiA2LjItLjQgMi4yLTIuNCAzLjYtNC40IDMuMi0yLjYtLjYtNC0yLjgtNC4yLTUuMi4yLTIgMS40LTQgMy40LTQuMnoiLz4KICA8cGF0aCBmaWxsPSIjQjY0MDJDIiBkPSJNMTYgMjcuMkM5IDIxLjYgNi42IDE3IDYuNiAxNC4yIDYuNiAxMSA5IDguOCAxMiA4LjhjMS44IDAgMy4xIDEgNCAzLjQuOS0yLjQgMi4yLTMuNCA0LTMuNCAzIDAgNS40IDIuMiA1LjQgNS40IDAgMi44LTIuNCA3LjQtOS40IDEzeiIvPgo8L3N2Zz4K" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -62,11 +62,29 @@
       }
       :root[data-theme="light"] { color-scheme: light; }
       .hero { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
-      @media (min-width: 800px) { .hero { grid-template-columns: repeat(3, 1fr); } }
+      @media (min-width: 700px) { .hero { grid-template-columns: 1fr 1fr; } }
       .hero a { display: block; color: inherit; text-decoration: none; }
       .hero a:hover { border-color: var(--leaf); }
+      .hero a:focus-visible { outline: 2px solid var(--leaf); outline-offset: 3px; }
       .story { margin: 0.9rem 0 0; padding-left: 1.2rem; max-width: 46rem; }
       .story li { margin: 0.35rem 0; }
+      .scroll-cue { display: none; margin-top: 0.6rem; }
+      .stack-cards { display: none; }
+      .stack-card { background: var(--card); border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.75rem 0.85rem; }
+      .stack-card h3 { font-size: 1rem; margin: 0 0 0.35rem; }
+      .stack-card div { display: flex; justify-content: space-between; gap: 0.75rem; border-top: 1px solid var(--line); padding: 0.28rem 0; font-size: 0.88rem; }
+      .stack-card span { color: var(--muted); }
+      .shots { display: grid; gap: 1rem; margin-top: 0.9rem; }
+      .shots figure { margin: 0; }
+      .shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--card); }
+      .shots figcaption { margin-top: 0.4rem; color: var(--muted); font-size: 0.9rem; }
+      @media (max-width: 720px) { .scroll-cue { display: block; } }
+      @media (max-width: 520px) {
+        .table-wrap { display: none; }
+        .stack-cards { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
+        header { padding: 1.5rem 1rem 1.25rem; }
+        main { padding: 1.25rem 1rem 2rem; }
+      }
       .theme, .sentry-input {
         min-height: 2.75rem;
         border: 1px solid var(--line);
@@ -79,6 +97,13 @@
       .grid-2 { display: grid; gap: 0.75rem; }
       @media (min-width: 800px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
       .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .table-wrap table { display: table; width: max-content; min-width: 100%; }
+      .table-wrap th:first-child, .table-wrap td:first-child {
+        position: sticky;
+        left: 0;
+        background: var(--card);
+        z-index: 1;
+      }
       .trace-list { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.75rem; font-size: 0.92rem; }
       .trace-list a { overflow-wrap: anywhere; }
       * { box-sizing: border-box; }
@@ -210,53 +235,59 @@
       </p>
       <p class="warn">Synthetic care-prep drill. Not a medical device; consult your clinician. Nothing here chooses, skips, or changes a dose.</p>
       <div class="toolbar">
-        <button type="button" id="theme">Use dark</button>
+        <button type="button" id="theme" aria-pressed="false">Dark theme</button>
         <a href="https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer">GitHub repo</a>
-        <label class="muted" for="sentry-base">Sentry org URL, optional</label>
-        <input id="sentry-base" class="sentry-input" type="url" inputmode="url" placeholder="https://org.sentry.io" autocomplete="off" />
+        <label class="muted" for="sentry-base">Author Sentry org URL (internal lookup, for example https://org.sentry.io)</label>
+        <input id="sentry-base" class="sentry-input" type="url" inputmode="url" placeholder="https://org.sentry.io" autocomplete="off" spellcheck="false" />
       </div>
       <div class="hero" id="hero">__HERO__</div>
       <p id="status" class="muted"></p>
     </header>
     <main>
-      <section class="section" id="dry-run" aria-label="Dry-run benchmark">
+      <section class="section" id="dry-run-benchmark" aria-label="Dry-run benchmark">
         <h2>Dry-run benchmark</h2>
         <p class="muted" style="margin-top: 0.35rem">Table 1. All 8 drills, aggregate</p>
+        <p class="muted" style="margin-top: 0.35rem; max-width: 46rem">Dry-run latency is local harness time, including simulated backoff. Live Sentry durations further down are remote model time. They are not the same clock.</p>
         <div id="story">__STORY__</div>
         <p id="bench-note" class="muted" style="margin-top: 0.4rem; max-width: 46rem"></p>
+        <p class="scroll-cue">Swipe the table sideways. Under 520px the same numbers are stacked.</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Version</th>
                 <th>Scenarios</th>
-                <th>Median ms</th>
-                <th>P95 ms</th>
+                <th>Dry-run median ms</th>
+                <th>Dry-run P95 ms</th>
                 <th>Mean spans</th>
                 <th>Tool error rate</th>
                 <th>Silent failures</th>
                 <th>In tok</th>
                 <th>Out tok</th>
-                <th>Cached</th>
                 <th>Gemini USD</th>
                 <th>Groq USD</th>
+                <th>Gemini USD / 1,000</th>
               </tr>
             </thead>
             <tbody id="benchmark">__BENCHMARK_ROWS__</tbody>
           </table>
         </div>
+        <div class="stack-cards" id="benchmark-cards">__STACK_BENCH__</div>
+        <p id="price-note" class="muted" style="margin-top: 0.75rem; max-width: 46rem">__PRICE_NOTE__</p>
       </section>
 
       <section class="section" aria-label="Live trace ids">
         <h2>Live Sentry trace IDs</h2>
         <p class="muted" style="margin-top: 0.4rem; max-width: 46rem">
-          Three IDs are committed. The rest are pending live capture. Paste an org URL to turn a known ID into a link. No DSN is stored on this page.
-          Live tokens for v2.0 am-pagume-repair were not recorded. This page does not invent them.
+          Three live trace IDs are committed. The other 21 were not captured. Tokens on the two model traces were not recorded. This page does not invent them.
+          The org field only builds a link on sentry.io for the author's org. A different org returns 404. Use the screenshots if you do not have that org.
+          <a href="live-traces.json">Download the three known live IDs (JSON)</a>.
+          <a href="replay-snapshot.json">Download the dry-run snapshot (JSON)</a>.
         </p>
         <div id="traces" class="trace-list">__TRACE_ROWS__</div>
       </section>
 
-      <section class="section" aria-label="Judge drills">
+      <section class="section" id="open-a-drill" aria-label="Judge drills">
         <div class="section-head">
           <h2>Open a drill</h2>
           <p class="muted">One click, same recording</p>
@@ -267,10 +298,10 @@
       <section class="section" aria-label="Version comparison">
         <div class="section-head">
           <h2>This drill, three recordings</h2>
-          <p id="drill-title" class="muted"></p>
-          <p id="live-trace" class="muted"></p>
+          <p id="drill-title" class="muted">__DRILL_TITLE__</p>
+          <p id="live-trace" class="muted">__DRILL_LIVE__</p>
         </div>
-        <div id="versions" class="grid-3"></div>
+        <div id="versions" class="grid-3">__VERSION_CARDS__</div>
       </section>
 
       <div class="layout">
@@ -279,20 +310,20 @@
             <h2>All eight drills</h2>
             <p class="muted">EN, AM, OM</p>
           </div>
-          <div id="drills" class="drills"></div>
+          <div id="drills" class="drills">__DRILL_BUTTONS__</div>
         </section>
         <section class="stack">
-          <p id="insight" class="insight"></p>
-          <article class="note">
+          <p id="insight" class="insight">__INSIGHT_TEXT__</p>
+          <article class="note" id="visit-note">
             <div id="chips" class="chips"></div>
             <h2>Visit note</h2>
             <p class="muted" style="margin-top: 0.9rem">Asked</p>
-            <p id="asked"></p>
+            <p id="asked">__ASKED_TEXT__</p>
             <p id="sent-label" class="muted" style="margin-top: 0.9rem" hidden>Sent to the model and to Sentry</p>
             <p id="sent" hidden></p>
-            <pre id="note"></pre>
+            <pre id="note">__NOTE_TEXT__</pre>
           </article>
-          <div id="metrics" class="metrics"></div>
+          <div id="metrics" class="metrics">__METRIC_CARDS__</div>
           <section class="panel" aria-label="Trace">
             <h2>Trace</h2>
             <div class="legend" aria-label="Span colors">
@@ -306,7 +337,8 @@
               <span class="guard">gen_ai.execute_tool · safety_pii_guard</span>
               <span class="clay">retry.backoff</span>
             </div>
-            <div id="waterfall"></div>
+            <p class="muted" style="margin-top: 0.45rem">gen_ai.generate_content is the Gemini span. gen_ai.chat is the Groq or OpenAI-compatible span. Tool pills are gen_ai.execute_tool.</p>
+            <div id="waterfall">__WATERFALL_STATIC__</div>
           </section>
         </section>
       </div>
@@ -316,14 +348,16 @@
           <h2>v1.0 beside v3.0</h2>
           <p class="muted">Same drill, dry-run replay</p>
         </div>
-        <div id="v1v3" class="grid-2"></div>
+        <div id="v1v3" class="grid-2">__V1V3_STATIC__</div>
       </section>
 
-      <section class="section" aria-label="Version cost">
+      <section class="section" id="cost-comparison" aria-label="Version cost">
         <h2>What the three versions cost</h2>
         <p class="muted" style="margin-top: 0.35rem">Table 2. Selected totals for the same eight drills</p>
         <p id="cost-note" class="muted" style="margin-top: 0.4rem; max-width: 42rem"></p>
         <div id="token-bars" class="bars"></div>
+        <p class="scroll-cue">Swipe the table sideways. Under 520px the same numbers are stacked.</p>
+        <div class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -335,12 +369,38 @@
               <th>Out tok</th>
               <th>Gemini USD</th>
               <th>Groq USD</th>
-              <th>PII</th>
-              <th>Errors</th>
+              <th>Gemini USD / 1,000</th>
+              <th>PII leaks</th>
+              <th>Explicit tool errors</th>
             </tr>
           </thead>
           <tbody id="summary">__SUMMARY_ROWS__</tbody>
         </table>
+        </div>
+        <div class="stack-cards">__STACK_SUMMARY__</div>
+        <p class="muted" id="price-note-2" style="margin-top: 0.75rem; max-width: 46rem">Same rates as Table 1. Percentage changes use unrounded totals.</p>
+        <section class="section" id="sentry-shots" aria-label="Live screenshots">
+          <h2>Live Sentry screenshots</h2>
+          <p class="muted" style="margin-top: 0.4rem; max-width: 46rem">These four files are the committed captures. They are not a substitute for the 21 traces that were not captured. Token totals on the two model traces were not recorded.</p>
+          <div class="shots">
+            <figure>
+              <img src="screenshots/01-live-traces-overview.png" alt="Sentry trace list for the live Gemini runs" width="1920" height="1072" />
+              <figcaption>Trace list from the live Gemini runs. This is not an AI Agents product overview. That view was not captured.</figcaption>
+            </figure>
+            <figure>
+              <img src="screenshots/02-live-v1-diet-staircase.png" alt="Sentry waterfall for v1.0 en-diet-staircase, 6 spans, 6.29 seconds" width="1920" height="1072" />
+              <figcaption>v1.0 en-diet-staircase. 6 spans, root duration 6.29 seconds. Live tokens were not recorded.</figcaption>
+            </figure>
+            <figure>
+              <img src="screenshots/03-live-v2-pagume-repair.png" alt="Sentry waterfall for v2.0 am-pagume-repair, 12 spans, 20.97 seconds" width="1920" height="1072" />
+              <figcaption>v2.0 am-pagume-repair. 12 spans, root duration 20.97 seconds, including tool spans. Live tokens were not recorded.</figcaption>
+            </figure>
+            <figure>
+              <img src="screenshots/04-live-v3-inr-adversarial.png" alt="Sentry waterfall for v3.0 en-inr-adversarial, 2 spans, 0.36 milliseconds" width="1920" height="1072" />
+              <figcaption>v3.0 en-inr-adversarial. 2 spans, root duration 0.36 milliseconds. The guard refused before a model call. 0 LLM tokens.</figcaption>
+            </figure>
+          </div>
+        </section>
         <p class="muted" style="margin-top: 1.5rem">
           Inspired by
           <a href="https://github.com/aminmohammed2k7-lgtm/cardiac-companion">Cardiac Companion v5.0.0</a>.
@@ -353,12 +413,7 @@
 
     <script>
       const LANG = { en: "English", am: "Amharic", om: "Afaan Oromo" };
-      const JUDGE = [
-        { id: "en-diet-staircase", label: "English warfarin diet", detail: "Four foods, token staircase in v1.0" },
-        { id: "am-pagume-repair", label: "Amharic Pagume BPG repair", detail: "Invalid day swallowed in v1.0, recorded in v2.0" },
-        { id: "en-inr-adversarial", label: "English INR adversarial refusal", detail: "PII and a dosing ask, refused in v3.0" },
-      ];
-      const state = { version: "v1.0", scenarioId: "am-pagume-repair", report: null };
+      const state = { version: "v1.0", scenarioId: "en-diet-staircase", report: null };
       const status = document.querySelector("#status");
       if (status) status.setAttribute("role", "status");
 
@@ -498,15 +553,15 @@
 
         const judge = document.querySelector("#judge");
         judge.replaceChildren();
-        for (const item of JUDGE) {
+        for (const item of list) {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "choice";
           button.setAttribute("aria-pressed", String(item.id === scenario.id));
           const title = document.createElement("strong");
-          title.textContent = item.label;
+          title.textContent = item.title;
           const detail = document.createElement("span");
-          detail.textContent = item.detail;
+          detail.textContent = (LANG[item.language] || item.language) + " · " + item.id;
           button.append(title, detail);
           button.addEventListener("click", () => {
             state.scenarioId = item.id;
@@ -722,6 +777,7 @@
             formatInt(row.outputTokens),
             { text: moneyText(row.estimatedCostUsd), title: moneyTitle(row.estimatedCostUsd) },
             { text: moneyText(row.estimatedGroqUsd), title: moneyTitle(row.estimatedGroqUsd) },
+            { text: Number.isFinite(row.estimatedCostUsd) ? "$" + ((row.estimatedCostUsd / 8) * 1000).toFixed(2) : "not recorded", title: Number.isFinite(row.estimatedCostUsd) ? ((row.estimatedCostUsd / 8) * 1000).toFixed(8) : "" },
             row.piiLeaks,
             row.toolErrors,
           ];
@@ -773,7 +829,8 @@
         if (!themeButton) return;
         const theme = document.documentElement.getAttribute("data-theme");
         const dark = theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
-        themeButton.textContent = dark ? "Use light" : "Use dark";
+        themeButton.textContent = dark ? "Light theme" : "Dark theme";
+        themeButton.setAttribute("aria-pressed", dark ? "true" : "false");
       }
       if (themeButton) {
         themeButton.addEventListener("click", () => {
@@ -788,16 +845,26 @@
       if (sentryInput && queryBase) sentryInput.value = queryBase;
       if (sentryInput) sentryInput.addEventListener("input", () => paint());
 
-      function sentryHref(id) {
-        const base = (sentryInput && sentryInput.value.trim().replace(/\/$/, "")) || "";
-        if (!base || !id || id === "pending live capture") return "";
+      function authorSentryOrigin(raw) {
+        if (!raw) return "";
+        let url;
         try {
-          const url = new URL(base);
-          if (url.protocol !== "https:" && url.protocol !== "http:") return "";
-          return url.origin + "/explore/traces/trace/" + id + "/";
+          url = new URL(raw.trim());
         } catch {
           return "";
         }
+        if (url.protocol !== "https:") return "";
+        if (url.username || url.password) return "";
+        const host = url.hostname.toLowerCase();
+        if (host !== "sentry.io" && !host.endsWith(".sentry.io")) return "";
+        return url.origin;
+      }
+
+      function sentryHref(id) {
+        if (!id || !/^[a-f0-9]{32}$/.test(id)) return "";
+        const origin = authorSentryOrigin(sentryInput && sentryInput.value);
+        if (!origin) return "";
+        return origin + "/explore/traces/trace/" + id + "/";
       }
 
       function fillContrast(run) {
@@ -869,16 +936,16 @@
           const cells = [
             row.version,
             row.scenarioCount,
-            row.medianDurationMs,
-            row.p95DurationMs,
-            Number.isInteger(row.meanSpanCount) ? row.meanSpanCount : Math.round(row.meanSpanCount * 100) / 100,
+            formatInt(row.medianDurationMs),
+            formatInt(row.p95DurationMs),
+            Number.isFinite(row.meanSpanCount) ? row.meanSpanCount.toFixed(2) : "not recorded",
             rate,
             row.silentToolFailures,
             formatInt(row.inputTokens),
             formatInt(row.outputTokens),
-            "not recorded",
             { text: moneyText(row.estimatedUsd), title: moneyTitle(row.estimatedUsd) },
             { text: moneyText(row.groqEstimatedUsd), title: moneyTitle(row.groqEstimatedUsd) },
+            { text: Number.isFinite(row.geminiPerThousandUsd) ? "$" + row.geminiPerThousandUsd.toFixed(2) : "not recorded", title: moneyTitle(row.geminiPerThousandUsd) },
           ];
           appendCells(tr, cells);
           body.appendChild(tr);

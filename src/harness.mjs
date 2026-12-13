@@ -223,6 +223,7 @@ function runModel(session, { outputText, provider, durationMs, failed429 = false
       "gen_ai.operation.name": operation,
       "gen_ai.provider.name": provider === "gemini" ? "google_genai" : "groq",
       "gen_ai.request.model": step.model,
+      "gen_ai.response.model": step.model,
       "gen_ai.agent.name": AGENT_NAME,
       "gen_ai.input.messages": clip(session.promptForModel),
       "gen_ai.usage.input_tokens": inTok,

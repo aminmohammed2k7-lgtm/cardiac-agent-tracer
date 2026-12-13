@@ -367,13 +367,12 @@ function modelName(provider) {
   return configuredTrace().model;
 }
 
-function agentSpanAttributes(provider, model, modelPrompt) {
+function agentSpanAttributes(provider, model, modelPrompt, sessionId) {
   const system = providerName(provider);
-  return {
+  const attributes = {
     "gen_ai.operation.name": "invoke_agent",
     "gen_ai.agent.name": AGENT_NAME,
     "gen_ai.request.model": model,
-    "gen_ai.response.model": model,
     "gen_ai.system": system,
     "gen_ai.provider.name": system,
     "gen_ai.system_instructions": SYSTEM_INSTRUCTIONS,
@@ -382,6 +381,8 @@ function agentSpanAttributes(provider, model, modelPrompt) {
     ]),
     "gen_ai.tool.definitions": JSON.stringify(TOOL_SPECS.map((spec) => spec.function.name)),
   };
+  if (sessionId) attributes["gen_ai.conversation.id"] = sessionId;
+  return attributes;
 }
 
 function bindTraceScope(scope, { sessionId, scenarioId, persona, version }) {
@@ -452,7 +453,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
             op: "gen_ai.invoke_agent",
             name: "invoke_agent CardiacCarePrepAgent",
             attributes: {
-              ...agentSpanAttributes(configured.provider, configured.model, modelPrompt),
+              ...agentSpanAttributes(configured.provider, configured.model, modelPrompt, sessionId),
               // No generate_content span on this path, so these zeros are not stacked on auto-instrumented tokens.
               "gen_ai.usage.input_tokens": 0,
               "gen_ai.usage.output_tokens": 0,
@@ -492,7 +493,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
       {
         op: "gen_ai.invoke_agent",
         name: "invoke_agent CardiacCarePrepAgent",
-        attributes: agentSpanAttributes(configured.provider, configured.model, modelPrompt),
+        attributes: agentSpanAttributes(configured.provider, configured.model, modelPrompt, sessionId),
       },
       async (span) => {
         const messages = [

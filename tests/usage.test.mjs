@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
 import { applyUsageAttributes, usageOfGemini, usageOfGroq } from "../src/usage.mjs";
 
 describe("provider usage", () => {
@@ -35,5 +36,12 @@ describe("provider usage", () => {
       "gen_ai.usage.input_tokens": 11,
       "gen_ai.usage.output_tokens": 4,
     });
+  });
+
+  it("keeps conversation id and response model on the live agent span", () => {
+    const source = readFileSync(new URL("../src/agent.mjs", import.meta.url), "utf8");
+    assert.equal(source.includes('"gen_ai.conversation.id"'), true);
+    assert.equal(source.includes('"gen_ai.response.model"'), true);
+    assert.equal(source.includes('"gen_ai.usage.input_tokens"'), true);
   });
 });

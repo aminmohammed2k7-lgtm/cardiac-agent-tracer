@@ -27,7 +27,9 @@
       "outputTokens": 605,
       "cachedTokens": "not recorded",
       "estimatedUsd": 0.0156152,
-      "groqEstimatedUsd": 0.0075051
+      "groqEstimatedUsd": 0.0075051,
+      "geminiPerThousandUsd": 1.9519,
+      "groqPerThousandUsd": 0.9381375
     },
     {
       "version": "v2.0",
@@ -44,7 +46,9 @@
       "outputTokens": 794,
       "cachedTokens": "not recorded",
       "estimatedUsd": 0.0030416,
-      "groqEstimatedUsd": 0.0011238
+      "groqEstimatedUsd": 0.0011238,
+      "geminiPerThousandUsd": 0.3802,
+      "groqPerThousandUsd": 0.140475
     },
     {
       "version": "v3.0",
@@ -61,7 +65,9 @@
       "outputTokens": 720,
       "cachedTokens": "not recorded",
       "estimatedUsd": 0.0028563,
-      "groqEstimatedUsd": 0.00106815
+      "groqEstimatedUsd": 0.00106815,
+      "geminiPerThousandUsd": 0.3570375,
+      "groqPerThousandUsd": 0.13351875
     }
   ]
 }

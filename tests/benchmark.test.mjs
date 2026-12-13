@@ -93,6 +93,15 @@ describe("replay copies", () => {
       assert.equal(html.includes("6.7% (1/15)"), true);
       assert.equal(html.includes("6.3% (1/16)"), true);
       assert.equal(html.includes("https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer"), true);
+      assert.equal(html.includes("Dry-run median ms"), true);
+      assert.equal(html.includes("PII leaks"), true);
+      assert.equal(html.includes("Dark theme"), true);
+      assert.equal(html.includes('host !== "sentry.io" && !host.endsWith(".sentry.io")'), true);
+      assert.equal(html.includes("en-diet-staircase"), true);
+      assert.equal(html.includes("om-visit-window"), true);
+      assert.equal(html.includes("screenshots/01-live-traces-overview.png"), true);
+      assert.equal(html.includes("Gemini USD / 1,000"), true);
+      assert.equal(html.includes("$1.95"), true);
       assert.equal(html.includes("ac70daed68ee4f658795ec9ef1b706ca"), true);
       assert.equal(html.includes("35cb9be71cd645678dfc9436aba71ccc"), true);
       assert.equal(html.includes("8012c2e5f5f34c37b724355bc46c48a6"), true);

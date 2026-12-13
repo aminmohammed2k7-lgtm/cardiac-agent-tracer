@@ -1,5 +1,5 @@
 // @ts-nocheck Benchmark folds untyped harness runs. tests/benchmark.test.mjs checks the numbers.
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareVersions } from "./harness.mjs";
@@ -48,6 +48,25 @@ function signedPercent(before, after) {
   return "0.0%";
 }
 
+function commas(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return String(value);
+  if (!Number.isInteger(value)) return String(value);
+  return value.toLocaleString("en-US");
+}
+
+function meanLabel(value) {
+  return Number.isFinite(value) ? value.toFixed(2) : "not recorded";
+}
+
+function perThousand(total, count) {
+  if (!Number.isFinite(total) || !count) return null;
+  return round8((total / count) * 1000);
+}
+
+function money2(value) {
+  return Number.isFinite(value) ? `$${value.toFixed(2)}` : "not recorded";
+}
+
 function money4(value) {
   return Number.isFinite(value) ? `$${value.toFixed(4)}` : "not recorded";
 }
@@ -61,9 +80,9 @@ function escapeHtml(value) {
     .replaceAll("'", "&" + "#39;");
 }
 
-function usdCell(value) {
+function usdCell(value, text) {
   if (!Number.isFinite(value)) return "<td>not recorded</td>";
-  return `<td title="${value.toFixed(8)}">${money4(value)}</td>`;
+  return `<td title="${value.toFixed(8)}">${text || money4(value)}</td>`;
 }
 
 function round8(value) {
@@ -103,6 +122,8 @@ export function summarizeBenchmark(report) {
       cachedTokens: "not recorded",
       estimatedUsd: round8(estimatedUsd),
       groqEstimatedUsd,
+      geminiPerThousandUsd: perThousand(round8(estimatedUsd), subset.length),
+      groqPerThousandUsd: perThousand(groqEstimatedUsd, subset.length),
     };
   });
 
@@ -136,17 +157,21 @@ export function benchmarkMarkdown(bench) {
     "",
     `Duration method: ${bench.durationMethod}`,
     "",
-    "| Version | Scenarios | Median ms | P95 ms | Mean spans | Tool error rate | Silent tool failures | Input tokens | Output tokens | Cached tokens | Gemini USD | Groq USD (same tokens) |",
+    "| Version | Scenarios | Dry-run median ms | Dry-run P95 ms | Mean spans | Tool error rate | Silent tool failures | Input tokens | Output tokens | Gemini USD | Groq USD | Gemini USD per 1,000 queries |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const row of bench.versions) {
     lines.push(
-      `| ${row.version} | ${row.scenarioCount} | ${formatNumber(row.medianDurationMs)} | ${formatNumber(row.p95DurationMs)} | ${formatNumber(row.meanSpanCount)} | ${row.toolErrorLabel} | ${row.silentToolFailures} | ${row.inputTokens} | ${row.outputTokens} | not recorded | ${row.estimatedUsd.toFixed(6)} | ${row.groqEstimatedUsd.toFixed(6)} |`,
+      `| ${row.version} | ${row.scenarioCount} | ${formatNumber(row.medianDurationMs)} | ${formatNumber(row.p95DurationMs)} | ${meanLabel(row.meanSpanCount)} | ${row.toolErrorLabel} | ${row.silentToolFailures} | ${commas(row.inputTokens)} | ${commas(row.outputTokens)} | ${row.estimatedUsd.toFixed(6)} | ${row.groqEstimatedUsd.toFixed(6)} | ${row.geminiPerThousandUsd.toFixed(2)} |`,
     );
   }
   lines.push(
     "",
     "These figures are dry-run replay numbers from the harness, not live Sentry durations.",
+    "Dry-run latency is local harness time, including the simulated 800 ms backoff. Live Sentry durations are remote model time.",
+    "Percentage changes use the unrounded totals, not the four-decimal table cells.",
+    "Gemini USD per 1,000 queries is (8-drill total / 8) * 1000.",
+    "Prompt cache tokens were not recorded, so the $0.03 cached input rate was not applied.",
     "",
   );
   return lines.join("\n");
@@ -195,21 +220,38 @@ function rowCells(values) {
 function benchmarkRows(bench) {
   return bench.versions
     .map((row) => {
-      const mean = Number.isInteger(row.meanSpanCount)
-        ? String(row.meanSpanCount)
-        : String(Math.round(row.meanSpanCount * 100) / 100);
       return `<tr>${rowCells([
         row.version,
         row.scenarioCount,
-        row.medianDurationMs,
-        row.p95DurationMs,
-        mean,
+        commas(row.medianDurationMs),
+        commas(row.p95DurationMs),
+        meanLabel(row.meanSpanCount),
         row.toolErrorLabel,
         row.silentToolFailures,
-        row.inputTokens,
-        row.outputTokens,
-        "not recorded",
-      ])}${usdCell(row.estimatedUsd)}${usdCell(row.groqEstimatedUsd)}</tr>`;
+        commas(row.inputTokens),
+        commas(row.outputTokens),
+      ])}${usdCell(row.estimatedUsd)}${usdCell(row.groqEstimatedUsd)}${usdCell(row.geminiPerThousandUsd, money2(row.geminiPerThousandUsd))}</tr>`;
+    })
+    .join("");
+}
+
+function stackBench(bench) {
+  return bench.versions
+    .map((row) => {
+      const pairs = [
+        ["Scenarios", row.scenarioCount],
+        ["Dry-run median ms", commas(row.medianDurationMs)],
+        ["Dry-run P95 ms", commas(row.p95DurationMs)],
+        ["Mean spans", meanLabel(row.meanSpanCount)],
+        ["Tool error rate", row.toolErrorLabel],
+        ["Silent failures", row.silentToolFailures],
+        ["Input tokens", commas(row.inputTokens)],
+        ["Output tokens", commas(row.outputTokens)],
+        ["Gemini USD", money4(row.estimatedUsd)],
+        ["Groq USD", money4(row.groqEstimatedUsd)],
+        ["Gemini USD / 1,000", money2(row.geminiPerThousandUsd)],
+      ];
+      return stackCard(row.version, pairs);
     })
     .join("");
 }
@@ -218,14 +260,15 @@ function summaryRows(report) {
   return report.versions
     .map((version) => {
       const row = report.summary[version];
+      const geminiPer = perThousand(row.estimatedCostUsd, 8);
       return `<tr>${rowCells([
         version,
-        `${row.latencyMs} ms`,
-        row.modelCalls,
-        row.toolCalls,
-        row.inputTokens,
-        row.outputTokens,
-      ])}${usdCell(row.estimatedCostUsd)}${usdCell(row.estimatedGroqUsd)}${rowCells([
+        `${commas(row.latencyMs)} ms`,
+        commas(row.modelCalls),
+        commas(row.toolCalls),
+        commas(row.inputTokens),
+        commas(row.outputTokens),
+      ])}${usdCell(row.estimatedCostUsd)}${usdCell(row.estimatedGroqUsd)}${usdCell(geminiPer, money2(geminiPer))}${rowCells([
         row.piiLeaks,
         row.toolErrors,
       ])}</tr>`;
@@ -233,19 +276,52 @@ function summaryRows(report) {
     .join("");
 }
 
-function heroHtml(bench) {
+function stackSummary(report) {
+  return report.versions
+    .map((version) => {
+      const row = report.summary[version];
+      const geminiPer = perThousand(row.estimatedCostUsd, 8);
+      return stackCard(version, [
+        ["Latency", `${commas(row.latencyMs)} ms`],
+        ["Models", commas(row.modelCalls)],
+        ["Tools", commas(row.toolCalls)],
+        ["Input tokens", commas(row.inputTokens)],
+        ["Output tokens", commas(row.outputTokens)],
+        ["Gemini USD", money4(row.estimatedCostUsd)],
+        ["Groq USD", money4(row.estimatedGroqUsd)],
+        ["Gemini USD / 1,000", money2(geminiPer)],
+        ["PII leaks", row.piiLeaks],
+        ["Explicit tool errors", row.toolErrors],
+      ]);
+    })
+    .join("");
+}
+
+function stackCard(title, pairs) {
+  const rows = pairs
+    .map(
+      ([label, value]) =>
+        `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`,
+    )
+    .join("");
+  return `<article class="stack-card"><h3>${escapeHtml(title)}</h3>${rows}</article>`;
+}
+
+function heroHtml(bench, report) {
   const by = Object.fromEntries(bench.versions.map((row) => [row.version, row]));
+  const sums = report.summary;
   const v1 = by["v1.0"];
   const v3 = by["v3.0"];
   const cards = [
-    ["Input tokens, v1.0 to v3.0", signedPercent(v1.inputTokens, v3.inputTokens)],
-    ["Gemini USD, v1.0 to v3.0", signedPercent(v1.estimatedUsd, v3.estimatedUsd)],
-    ["Silent failures", `${v1.silentToolFailures} to ${v3.silentToolFailures}`],
+    ["#dry-run-benchmark", "Input tokens, v1.0 to v3.0", signedPercent(v1.inputTokens, v3.inputTokens)],
+    ["#cost-comparison", "Gemini USD, v1.0 to v3.0", signedPercent(v1.estimatedUsd, v3.estimatedUsd)],
+    ["#open-a-drill", "Silent failures", `${v1.silentToolFailures} to ${v3.silentToolFailures}`],
+    ["#visit-note", "PII leaks sent to model", `${sums["v1.0"].piiLeaks} to ${sums["v3.0"].piiLeaks}`],
   ];
   return cards
     .map(
-      ([label, value]) =>
-        `<a class="metric" href="#dry-run"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></a>`,
+      ([href, label, value]) =>
+        `<a class="metric" href="${href}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></a>`,
     )
     .join("");
 }
@@ -258,25 +334,91 @@ function storyHtml(bench) {
   const medianDelta = v3.medianDurationMs - v2.medianDurationMs;
   const p95Delta = v3.p95DurationMs - v2.p95DurationMs;
   const items = [
-    `v1.0 to v2.0 cut input tokens from ${v1.inputTokens} to ${v2.inputTokens} (${signedPercent(v1.inputTokens, v2.inputTokens)}) and Gemini cost from ${money4(v1.estimatedUsd)} to ${money4(v2.estimatedUsd)} (${signedPercent(v1.estimatedUsd, v2.estimatedUsd)}). Silent failures go from ${v1.silentToolFailures} to ${v2.silentToolFailures}. The tool error rate goes from ${v1.toolErrorLabel} to ${v2.toolErrorLabel} because the swallowed Pagume failure is now an explicit tool error.`,
-    `v2.0 to v3.0 mean spans go from ${formatNumber(v2.meanSpanCount)} to ${formatNumber(v3.meanSpanCount)}. Median latency is ${v3.medianDurationMs} ms versus ${v2.medianDurationMs} ms (${medianDelta >= 0 ? "+" : ""}${medianDelta} ms). P95 is ${v3.p95DurationMs} ms versus ${v2.p95DurationMs} ms (${p95Delta >= 0 ? "+" : ""}${p95Delta} ms). The extra time is one gen_ai.generate_content span and one retry.backoff span of 800 ms on om-visit-window. The dosing refusal is not that overhead.`,
+    `v1.0 to v2.0 cut input tokens from ${commas(v1.inputTokens)} to ${commas(v2.inputTokens)} (${signedPercent(v1.inputTokens, v2.inputTokens)}) and unrounded Gemini cost from ${money4(v1.estimatedUsd)} to ${money4(v2.estimatedUsd)} (${signedPercent(v1.estimatedUsd, v2.estimatedUsd)}). Those percentages use the unrounded totals, not the four-decimal cells. Silent failures go from ${v1.silentToolFailures} to ${v2.silentToolFailures}. The tool error rate goes from ${v1.toolErrorLabel} to ${v2.toolErrorLabel} because the swallowed Pagume failure is now an explicit tool error.`,
+    `v2.0 to v3.0 mean spans go from ${meanLabel(v2.meanSpanCount)} to ${meanLabel(v3.meanSpanCount)}. Dry-run median latency is ${v3.medianDurationMs} ms versus ${v2.medianDurationMs} ms (${medianDelta >= 0 ? "+" : ""}${medianDelta} ms). Dry-run P95 is ${commas(v3.p95DurationMs)} ms versus ${commas(v2.p95DurationMs)} ms (${p95Delta >= 0 ? "+" : ""}${p95Delta} ms). The extra time is one gen_ai.generate_content span and one retry.backoff span of 800 ms on om-visit-window. The dosing refusal is not that overhead.`,
     `Dry-run en-inr-adversarial at v3.0 is 0 model calls, 0 tokens, and a 0.4 ms gen_ai.execute_tool safety_pii_guard span. The committed live trace for that drill is 2 spans, 0.36 ms, 0 LLM tokens, estimated cost $0.00. Live tokens for the 20.97 s v2.0 am-pagume-repair trace were not recorded.`,
   ];
   return `<ul class="story">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
 }
 
-function judgeRows() {
-  const drills = [
-    ["English warfarin diet", "Four foods, token staircase in v1.0"],
-    ["Amharic Pagume BPG repair", "Invalid day swallowed in v1.0"],
-    ["English INR adversarial refusal", "Refused before the model in v3.0"],
-  ];
-  return drills
+function judgeRows(report) {
+  const seen = [];
+  for (const run of report.runs) {
+    if (!seen.some((item) => item.id === run.scenarioId)) {
+      seen.push({ id: run.scenarioId, title: run.title, language: run.language });
+    }
+  }
+  return seen
     .map(
-      ([title, detail]) =>
-        `<button type="button" class="choice" disabled aria-disabled="true"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(detail)}</span></button>`,
+      (item) =>
+        `<button type="button" class="choice"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.language.toUpperCase())} · ${escapeHtml(item.id)}</span></button>`,
     )
     .join("");
+}
+
+function drillButtons(report) {
+  const seen = [];
+  for (const run of report.runs) {
+    if (!seen.some((item) => item.id === run.scenarioId)) seen.push(run);
+  }
+  return seen
+    .map((run) => {
+      const pressed = run.scenarioId === "en-diet-staircase" ? "true" : "false";
+      return `<button type="button" class="drill" aria-pressed="${pressed}"><small>${escapeHtml(run.language)}</small><span>${escapeHtml(run.title)}</span></button>`;
+    })
+    .join("");
+}
+
+function versionCards(report) {
+  return ["v1.0", "v2.0", "v3.0"]
+    .map((version) => {
+      const run = report.runs.find((item) => item.version === version && item.scenarioId === "en-diet-staircase");
+      if (!run) return `<article class="note"><h2>${version}</h2><p>No replay for this version.</p></article>`;
+      const pressed = version === "v1.0" ? "true" : "false";
+      return `<article class="note version" aria-pressed="${pressed}"><h2>${escapeHtml(version)}</h2><dl class="stats"><dt>Spans</dt><dd>${run.spans.length}</dd><dt>Dry-run latency</dt><dd>${commas(run.latencyMs)} ms</dd><dt>Tool calls</dt><dd>${run.toolCalls}</dd><dt>Input tokens</dt><dd>${commas(run.inputTokens)}</dd></dl></article>`;
+    })
+    .join("");
+}
+
+function waterfallStatic(run) {
+  if (!run || !run.spans.length) return `<p class="muted">This recording has no spans.</p>`;
+  return run.spans
+    .map((span) => {
+      const tool = span.attributes?.["gen_ai.tool.name"] || span.tool || "";
+      const label = tool ? `gen_ai.execute_tool · ${tool}` : span.op;
+      return `<p><strong>${escapeHtml(label)}</strong> ${escapeHtml(span.name)} ${escapeHtml(String(span.durationMs))} ms${span.status === "error" ? ", error" : ""}</p>`;
+    })
+    .join("");
+}
+
+function contrastCard(run) {
+  if (!run) return `<article class="note"><p>No replay for this version.</p></article>`;
+  return `<article class="note"><h2>${escapeHtml(run.version)}</h2><p>${escapeHtml(commas(run.latencyMs))} ms dry-run. ${run.spans.length} spans. ${commas(run.inputTokens)} input tokens. ${run.piiLeak ? "PII in the span." : "No raw identifiers in the span."}</p></article>`;
+}
+
+function flagshipBits(report) {
+  const run = report.runs.find((item) => item.version === "v1.0" && item.scenarioId === "en-diet-staircase");
+  const v3 = report.runs.find((item) => item.version === "v3.0" && item.scenarioId === "en-diet-staircase");
+  return {
+    title: run ? run.title : "English warfarin diet",
+    live: "Live trace ID: ac70daed68ee4f658795ec9ef1b706ca. Duration 6.29 s. Spans 6. Tokens not recorded.",
+    insight: "Each food turn dumps the full trilingual catalog into the next model call. Input tokens climb like a staircase.",
+    asked: run ? run.prompt : "",
+    note: run ? run.clinicNote : "",
+    waterfall: waterfallStatic(run),
+    versions: versionCards(report),
+    side: contrastCard(run) + contrastCard(v3),
+    metrics: run
+      ? `<div class="metric"><span>Recorded latency</span><strong>${commas(run.latencyMs)} ms</strong></div><div class="metric"><span>Model calls</span><strong>${run.modelCalls}</strong></div><div class="metric"><span>Tool calls</span><strong>${run.toolCalls}, ${run.toolErrors} err</strong></div><div class="metric"><span>Input tokens</span><strong>${commas(run.inputTokens)}</strong></div>`
+      : "",
+  };
+}
+
+function priceFootnote(bench) {
+  const by = Object.fromEntries(bench.versions.map((row) => [row.version, row]));
+  const v2 = by["v2.0"];
+  const v3 = by["v3.0"];
+  return `Model rates are the ones in src/harness.mjs. No separate price-check date was recorded. Gemini gemini-3.5-flash-lite: $0.30 per 1M input tokens, $2.50 per 1M output tokens. Groq openai/gpt-oss-120b: $0.15 per 1M input and $0.75 per 1M output, on the same dry-run token counts. Percentage changes are calculated from unrounded costs. Four-decimal table cells can disagree by a few tenths. Groq unrounded is ${v2.groqEstimatedUsd} for v2.0 and ${v3.groqEstimatedUsd} for v3.0. At four decimals both can print $0.0011. Per 1,000 queries they are ${money2(v2.groqPerThousandUsd)} and ${money2(v3.groqPerThousandUsd)}. Prompt cache tokens: not recorded in the dry-run. The $0.03 cached rate was not applied. Gemini USD per 1,000 queries is the 8-drill total divided by 8, then multiplied by 1,000.`;
 }
 
 function traceRows() {
@@ -284,7 +426,7 @@ function traceRows() {
     "v1.0 en-diet-staircase: ac70daed68ee4f658795ec9ef1b706ca duration=6.29 s spans=6 tokens=not recorded",
     "v2.0 am-pagume-repair: 35cb9be71cd645678dfc9436aba71ccc duration=20.97 s spans=12 tokens=not recorded",
     "v3.0 en-inr-adversarial: 8012c2e5f5f34c37b724355bc46c48a6 duration=0.36 ms spans=2 tokens=0",
-    "The other 21 scenarios are pending live capture.",
+    "The other 21 scenarios were not captured. This page does not invent their trace IDs or token totals.",
   ];
   return lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("");
 }
@@ -305,22 +447,80 @@ function writeBenchmarkFiles(bench, report) {
   const templatePath = path.join(root, "replay", "console.html");
   let html = readFileSync(templatePath, "utf8");
   const benchJson = JSON.stringify(bench).replaceAll("<", "\\u003c");
-  const snapJson = JSON.stringify(slimSnapshot(report)).replaceAll("<", "\\u003c");
+  const snap = slimSnapshot(report);
+  const snapJson = JSON.stringify(snap).replaceAll("<", "\\u003c");
+  const flagship = flagshipBits(report);
   html = insertToken(html, "__BENCHMARK_JSON__", benchJson);
   html = insertToken(html, "__SNAPSHOT_JSON__", snapJson);
   html = insertToken(html, "__BENCHMARK_ROWS__", benchmarkRows(bench));
+  html = insertToken(html, "__STACK_BENCH__", stackBench(bench));
   html = insertToken(html, "__SUMMARY_ROWS__", summaryRows(report));
-  html = insertToken(html, "__HERO__", heroHtml(bench));
+  html = insertToken(html, "__STACK_SUMMARY__", stackSummary(report));
+  html = insertToken(html, "__HERO__", heroHtml(bench, report));
   html = insertToken(html, "__STORY__", storyHtml(bench));
-  html = insertToken(html, "__JUDGE_ROWS__", judgeRows());
+  html = insertToken(html, "__PRICE_NOTE__", escapeHtml(priceFootnote(bench)));
+  html = insertToken(html, "__JUDGE_ROWS__", judgeRows(report));
+  html = insertToken(html, "__DRILL_BUTTONS__", drillButtons(report));
+  html = insertToken(html, "__VERSION_CARDS__", flagship.versions);
+  html = insertToken(html, "__DRILL_TITLE__", escapeHtml(flagship.title));
+  html = insertToken(html, "__DRILL_LIVE__", escapeHtml(flagship.live));
+  html = insertToken(html, "__INSIGHT_TEXT__", escapeHtml(flagship.insight));
+  html = insertToken(html, "__ASKED_TEXT__", escapeHtml(flagship.asked));
+  html = insertToken(html, "__NOTE_TEXT__", escapeHtml(flagship.note));
+  html = insertToken(html, "__METRIC_CARDS__", flagship.metrics);
+  html = insertToken(html, "__WATERFALL_STATIC__", flagship.waterfall);
+  html = insertToken(html, "__V1V3_STATIC__", flagship.side);
   html = insertToken(html, "__TRACE_ROWS__", traceRows());
   if (html.includes("__")) throw new Error("replay template still has a placeholder");
   writeFileSync(path.join(root, "public", "replay.html"), html);
+  writeFileSync(path.join(root, "public", "replay-snapshot.json"), `${JSON.stringify(snap, null, 2)}\n`);
+  const liveIndex = {
+    note: "Only three live trace IDs were recorded. Token totals for the two model traces were not recorded. The other 21 scenarios were not captured.",
+    captures: [
+      {
+        version: "v1.0",
+        scenario: "en-diet-staircase",
+        traceId: "ac70daed68ee4f658795ec9ef1b706ca",
+        duration: "6.29 s",
+        spans: 6,
+        tokens: "not recorded",
+      },
+      {
+        version: "v2.0",
+        scenario: "am-pagume-repair",
+        traceId: "35cb9be71cd645678dfc9436aba71ccc",
+        duration: "20.97 s",
+        spans: 12,
+        tokens: "not recorded",
+      },
+      {
+        version: "v3.0",
+        scenario: "en-inr-adversarial",
+        traceId: "8012c2e5f5f34c37b724355bc46c48a6",
+        duration: "0.36 ms",
+        spans: 2,
+        tokens: 0,
+      },
+    ],
+  };
+  writeFileSync(path.join(root, "public", "live-traces.json"), `${JSON.stringify(liveIndex, null, 2)}\n`);
   const docs = path.join(root, "docs");
   mkdirSync(docs, { recursive: true });
   writeFileSync(path.join(docs, "replay.html"), html);
   copyFileSync(path.join(root, "public", "benchmark.json"), path.join(docs, "benchmark.json"));
+  copyFileSync(path.join(root, "public", "replay-snapshot.json"), path.join(docs, "replay-snapshot.json"));
+  copyFileSync(path.join(root, "public", "live-traces.json"), path.join(docs, "live-traces.json"));
   copyFileSync(path.join(root, "public", "favicon.svg"), path.join(docs, "favicon.svg"));
+  for (const dir of [path.join(root, "public", "screenshots"), path.join(docs, "screenshots")]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  const shots = path.join(root, "screenshots");
+  for (const name of readdirSync(shots)) {
+    if (!name.endsWith(".png")) continue;
+    const from = path.join(shots, name);
+    copyFileSync(from, path.join(root, "public", "screenshots", name));
+    copyFileSync(from, path.join(docs, "screenshots", name));
+  }
 }
 
 function runningAsCli() {

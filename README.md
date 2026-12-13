@@ -1,23 +1,23 @@
 # cardiac-agent-tracer
 
-Open the keyless Replay Console: [https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html). No API key and no Sentry DSN. The same page is [docs/replay.html](docs/replay.html). `npm run build:replay` writes identical bytes to that file and [public/replay.html](public/replay.html).
+Open the keyless Replay Console: [https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/). The root page redirects to [replay.html](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html). No API key and no Sentry DSN. The same page is [docs/replay.html](docs/replay.html). `npm run build:replay` writes identical bytes to that file and [public/replay.html](public/replay.html).
 
 ## Dry-run numbers
 
-`npm run eval` writes [demo/benchmark.json](demo/benchmark.json). `npm run bench` and `npm run build:replay` are the same command. These are dry-run timings, not live Sentry durations. Tokens are the harness estimate, `ceil(chars / 4)`. Gemini USD uses `gemini-3.5-flash-lite` at $0.30 per 1M input and $2.50 per 1M output. Groq USD uses the same token counts at $0.15 per 1M input and $0.75 per 1M output. Cached tokens were not recorded. Live version totals were not recorded.
+`npm run eval` writes [demo/benchmark.json](demo/benchmark.json). `npm run bench` and `npm run build:replay` are the same command. These are dry-run timings, not live Sentry durations. Tokens are the harness estimate, `ceil(chars / 4)`. Gemini USD uses `gemini-3.5-flash-lite` at $0.30 per 1M input and $2.50 per 1M output. Groq USD uses the same token counts at $0.15 per 1M input and $0.75 per 1M output for `openai/gpt-oss-120b`. Prompt cache tokens were not recorded. Live version totals were not recorded. Percentage changes below use the unrounded totals, not the four-decimal cells.
 
-| Version | Scenarios | Median ms | P95 ms | Mean spans | Tool error rate | Silent failures | Input tokens | Output tokens | Cached | Gemini USD | Groq USD | Live median | Live tokens | Live USD |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| v1.0 | 8 | 211 | 950 | 4.38 | 0.00% | 1 | 47009 | 605 | not recorded | 0.015615 | 0.007505 | not recorded | not recorded | not recorded |
-| v2.0 | 8 | 218 | 786 | 4.75 | 6.67% | 0 | 3522 | 794 | not recorded | 0.003042 | 0.001124 | not recorded | not recorded | not recorded |
-| v3.0 | 8 | 261 | 1058 | 5 | 6.25% | 0 | 3521 | 720 | not recorded | 0.002856 | 0.001068 | not recorded | not recorded | not recorded |
+| Version | Scenarios | Dry-run median ms | Dry-run P95 ms | Mean spans | Tool error rate | Silent failures | Input tokens | Output tokens | Gemini USD | Groq USD | Gemini USD / 1,000 | Live tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| v1.0 | 8 | 211 | 950 | 4.38 | 0% (0/13) | 1 | 47,009 | 605 | 0.015615 | 0.007505 | 1.95 | not recorded |
+| v2.0 | 8 | 218 | 786 | 4.75 | 6.7% (1/15) | 0 | 3,522 | 794 | 0.003042 | 0.001124 | 0.38 | not recorded |
+| v3.0 | 8 | 261 | 1,058 | 5.00 | 6.3% (1/16) | 0 | 3,521 | 720 | 0.002856 | 0.001068 | 0.36 | not recorded |
 
 v3.0 median and P95 include one simulated HTTP 429 on `om-visit-window` (800 ms `retry.backoff`, then the visit note continues). That is +43 ms of median and +272 ms of P95 versus v2.0, and +2 spans on that one drill (`gen_ai.generate_content` for the 429, plus `retry.backoff`). The dosing refusal, `en-inr-adversarial` at v3.0, is separate: 0 model calls, 0 tokens, and a 0.4 ms `gen_ai.execute_tool` guard span.
 
 What the dry-run table is showing:
 
 - v1.0 to v2.0 cuts input tokens from 47009 to 3522 (-92.5%) and Gemini cost from $0.0156 to $0.0030 (-80.5%). Silent failures go from 1 to 0. The tool error rate goes from 0% (0/13) to 6.7% (1/15) because the swallowed Pagume failure is now an explicit tool error.
-- v2.0 to v3.0 keeps indexed lookup. Mean spans go from 4.75 to 5. The higher latency is the simulated 429 above, not a slower refusal.
+- v2.0 to v3.0 keeps indexed lookup. Mean spans go from 4.75 to 5.00. The higher dry-run latency is the simulated 429 above, not a slower refusal.
 - The committed live trace for v3.0 `en-inr-adversarial` is 2 spans, 0.36 ms, 0 LLM tokens, estimated cost $0.00. Live tokens for the 20.97 s v2.0 `am-pagume-repair` trace were not recorded. This repo does not invent them.
 
 Reproduce it with no keys:
@@ -95,6 +95,16 @@ AGENT_VERSION=v3.0 npm run demo
 Both providers use native tool calling (Groq `tools`, Gemini `functionDeclarations` with `functionCall` / `functionResponse` turns), and every tool runs inside a `gen_ai.execute_tool` span. With only `GEMINI_API_KEY` set, Gemini runs the whole loop. Gemini calls are paced (`GEMINI_MIN_GAP_MS`, default 4500) with exponential backoff on HTTP 429 shown as `retry.backoff` spans.
 
 Defaults: `GROQ_MODEL=openai/gpt-oss-120b`, `GEMINI_MODEL=gemini-3.5-flash-lite`.
+
+## What the traces are for
+
+Sentry's bonus checks, answered from this repo only:
+
+- Conversations. Each live run calls `Sentry.setConversationId`, and the root span sets `gen_ai.conversation.id` to the same synthetic session id. The diet drill uses one id across four user turns: `careprep-live-diet-conv-<version>`. No Conversations product screenshot is committed.
+- Broken tool calls. v1.0 hides the Pagume 6 failure (`ok: true`, `isoDate: null`). v2.0 records `InvalidEthiopianDateError` on a `gen_ai.execute_tool` span and retries the last valid day.
+- Wasted tokens. v1.0 `en-diet-staircase` pastes the full food catalog into later turns. v2.0 and v3.0 look up one food. The dry-run drop is 47,009 input tokens to 3,522.
+
+No DEV.to post URL is recorded in this repository. Launch the desk with `npm run desk` after `npm install`. Copy `.env.example` to `.env` for a live run. The example file has empty `SENTRY_DSN`, `GROQ_API_KEY`, and `GEMINI_API_KEY` values. PII stripping before a model call is covered by `tests/core-tools.test.mjs` and `tests/harness.test.mjs`.
 
 ## Web UI
 
