@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { formatMs, renderReplayHtml, summarizeBenchmark } from "../src/bench.mjs";
+import { compareVersions } from "../src/harness.mjs";
+import { themeControlState } from "../src/theme-state.mjs";
+
+const report = compareVersions();
+const html = renderReplayHtml(summarizeBenchmark(report), report);
+
+function drillSection(source) {
+  const start = source.indexOf('id="drills"');
+  const end = source.indexOf("</section>", start);
+  return source.slice(start, end);
+}
+
+describe("replay console", () => {
+  it("renders each of the eight drills once", () => {
+    const section = drillSection(html);
+    const buttons = section.match(/<button type="button" class="drill"/g) || [];
+    assert.equal(buttons.length, 8);
+    const titles = [...section.matchAll(/<span>([^<]+)<\/span>/g)].map((match) => match[1]);
+    assert.equal(new Set(titles).size, 8);
+    assert.equal(section.includes('aria-pressed="true"'), true);
+  });
+
+  it("formats Table 2 latency with grouped milliseconds", () => {
+    assert.equal(formatMs(3252.4), "3,252 ms");
+    assert.equal(formatMs(2738), "2,738 ms");
+    assert.equal(formatMs(0.4), "0.4 ms");
+    assert.equal(html.includes("3252.4 ms"), false);
+    assert.equal(html.includes(">3,252 ms<"), true);
+    assert.equal(html.includes(">2,738 ms<"), true);
+    assert.equal(html.includes(">2,602 ms<"), true);
+  });
+
+  it("explains the 6-span live trace versus the 10-span dry-run", () => {
+    assert.equal(html.includes("recorded 6 spans and 6.29 s"), true);
+    assert.equal(html.includes("different span trees"), true);
+    assert.equal(html.includes("not a live model reply"), true);
+  });
+
+  it("hides the author org field and syncs the theme control", () => {
+    assert.equal(html.includes("Author internal lookup (requires author Sentry org access)"), true);
+    assert.equal(html.includes("<details class=\"author-lookup\">"), true);
+    const details = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+    assert.equal(details.includes('id="sentry-base"'), true);
+    assert.equal(html.includes('href="#main"'), true);
+    assert.equal(html.includes("Skip to benchmark"), true);
+    assert.equal(html.includes('id="main"'), true);
+    assert.equal(html.includes("Content-Security-Policy"), true);
+    assert.equal(html.includes('name="description"'), true);
+    assert.equal(html.includes("og:title"), true);
+    assert.equal(html.includes('matchMedia("(prefers-color-scheme: dark)")'), true);
+    assert.equal(html.includes('setAttribute("aria-pressed"'), true);
+    const versionStart = html.indexOf('id="versions"');
+    const versions = html.slice(versionStart, html.indexOf("</div>", versionStart));
+    assert.equal(versions.includes("<h2>"), false);
+    assert.equal(versions.includes("<h3>v1.0</h3>"), true);
+  });
+});
+
+describe("theme control state", () => {
+  it("follows the operating system when no theme is stored", () => {
+    assert.deepEqual(themeControlState("", true), {
+      dataTheme: "dark",
+      ariaPressed: "true",
+      label: "Light theme",
+    });
+    assert.deepEqual(themeControlState("", false), {
+      dataTheme: "light",
+      ariaPressed: "false",
+      label: "Dark theme",
+    });
+  });
+
+  it("lets an explicit choice override the operating system", () => {
+    assert.equal(themeControlState("light", true).label, "Dark theme");
+    assert.equal(themeControlState("dark", false).ariaPressed, "true");
+  });
+});
+
+describe("replay source", () => {
+  it("does not hardcode the invisible active-button subtext color", () => {
+    const source = readFileSync(new URL("../replay/console.html", import.meta.url), "utf8");
+    assert.equal(source.includes("rgba(244, 245, 242, 0.78)"), false);
+    assert.equal(source.includes("--choice-active-sub"), true);
+    assert.equal(source.includes("--line: #7c847e"), true);
+    assert.equal(source.includes("--line: #76827c"), true);
+  });
+});

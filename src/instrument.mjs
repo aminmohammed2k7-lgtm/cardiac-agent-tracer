@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/node";
 import dotenv from "dotenv";
+import { redactPii } from "../packages/core-tools/safety-pii-guard.mjs";
 
 dotenv.config();
 
@@ -10,6 +11,32 @@ export const transportStats = { sent: 0, ok: 0, errors: 0, byType: {} };
 export function sentryRelease(version = process.env.AGENT_VERSION || "v3.0") {
   const raw = String(version).replace(/^v/i, "");
   return raw === "1.0" || raw === "2.0" || raw === "3.0" ? raw : "3.0";
+}
+
+function scrubInPlace(value, seen) {
+  if (typeof value !== "object" || value === null) return;
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      const item = value[index];
+      if (typeof item === "string") value[index] = redactPii(item).text;
+      else scrubInPlace(item, seen);
+    }
+    return;
+  }
+  for (const key of Object.keys(value)) {
+    const item = value[key];
+    if (typeof item === "string") value[key] = redactPii(item).text;
+    else scrubInPlace(item, seen);
+  }
+}
+
+/** Strips phones and hospital IDs unless ALLOW_UNREDACTED_FIXTURE_LEAK=1. */
+export function scrubSentryEvent(event) {
+  if (!event || process.env.ALLOW_UNREDACTED_FIXTURE_LEAK === "1") return event;
+  scrubInPlace(event, new WeakSet());
+  return event;
 }
 
 Sentry.init({
@@ -39,6 +66,12 @@ Sentry.init({
   tracesSampleRate: 1.0,
   release: sentryRelease(),
   dataCollection: { genAI: { inputs: true, outputs: true } },
+  beforeSend(event) {
+    return scrubSentryEvent(event);
+  },
+  beforeSendTransaction(event) {
+    return scrubSentryEvent(event);
+  },
   integrations: [Sentry.groqIntegration(), Sentry.googleGenAIIntegration()],
 });
 

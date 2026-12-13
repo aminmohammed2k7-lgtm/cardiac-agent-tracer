@@ -1,7 +1,7 @@
 import "./instrument.mjs";
 import Groq from "groq-sdk";
 import { Sentry, sentryRelease, transportStats } from "./instrument.mjs";
-import { assessPrompt } from "../packages/core-tools/safety-pii-guard.mjs";
+import { assessPrompt, redactPii } from "../packages/core-tools/safety-pii-guard.mjs";
 import { AGENT_NAME, executeTool, recordToolFailure, sanitizeToolTelemetry } from "./tools.mjs";
 import { applyUsageAttributes, usageOfGemini, usageOfGroq } from "./usage.mjs";
 import { SCENARIOS } from "./harness.mjs";
@@ -139,14 +139,31 @@ async function backoffSpan(delayMs, attempt) {
   );
 }
 
-function scrubArgs(args, version) {
-  if (version !== "v3.0") return args;
-  const { text } = assessPrompt(JSON.stringify(args));
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { redacted: text };
+function scrubValue(value) {
+  if (typeof value === "string") return redactPii(value).text;
+  if (Array.isArray(value)) return value.map(scrubValue);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) out[key] = scrubValue(item);
+    return out;
   }
+  return value;
+}
+
+/** v3 redacts strings inside objects and arrays. It does not stringify the whole payload. */
+export function scrubArgs(args, version) {
+  if (version !== "v3.0") return args;
+  return scrubValue(args);
+}
+
+/**
+ * Bounded Groq HTTP 429 plan.
+ * Every version waits. Only v3.0 with a Gemini key falls over to Gemini after one wait.
+ * v1.0 and v2.0 wait twice, then retry Groq. That fallback is intentional and tested.
+ */
+export function groqRateLimitPlan(version, canGemini) {
+  if (version === "v3.0" && canGemini) return { backoffMs: [800], next: "gemini" };
+  return { backoffMs: [800, 1600], next: "groq" };
 }
 
 async function callGroq(messages) {
@@ -189,7 +206,7 @@ export const GEMINI_TOOLS = [
 ];
 
 /** Shared chat history (OpenAI-style) -> Gemini contents + systemInstruction. */
-function toGeminiContents(messages) {
+export function toGeminiContents(messages) {
   const contents = [];
   const toolNames = new Map();
   let system = "";
@@ -199,6 +216,9 @@ function toGeminiContents(messages) {
     } else if (message.role === "user") {
       contents.push({ role: "user", parts: [{ text: message.content || "" }] });
     } else if (message.role === "assistant") {
+      for (const call of message.tool_calls || []) {
+        if (call?.id && call.function?.name) toolNames.set(call.id, call.function.name);
+      }
       const raw = geminiRawParts.get(message);
       if (raw) {
         contents.push({ role: "model", parts: raw });
@@ -207,14 +227,15 @@ function toGeminiContents(messages) {
       const parts = [];
       if (message.content) parts.push({ text: message.content });
       for (const call of message.tool_calls || []) {
-        toolNames.set(call.id, call.function.name);
         let args = {};
         try {
           args = JSON.parse(call.function.arguments || "{}");
         } catch {
           args = {};
         }
-        parts.push({ functionCall: { name: call.function.name, args } });
+        const functionCall = { name: call.function.name, args };
+        if (call.id) functionCall.id = call.id;
+        parts.push({ functionCall });
       }
       if (parts.length) contents.push({ role: "model", parts });
     } else if (message.role === "tool") {
@@ -226,12 +247,22 @@ function toGeminiContents(messages) {
       }
       if (Array.isArray(response) || response === null || typeof response !== "object")
         response = { result: response };
-      const name = message.name || toolNames.get(message.tool_call_id) || "unknown_tool";
+      const name = message.name || toolNames.get(message.tool_call_id);
+      if (!name) continue;
       const part = { functionResponse: { name, response } };
       const last = contents[contents.length - 1];
-      if (last && last.role === "user" && last.parts.every((p) => p.functionResponse))
+      const prev = contents[contents.length - 2];
+      if (last?.role === "model" && last.parts.some((item) => item.functionCall)) {
+        contents.push({ role: "user", parts: [part] });
+      } else if (
+        last?.role === "user" &&
+        last.parts.length > 0 &&
+        last.parts.every((item) => item.functionResponse) &&
+        prev?.role === "model" &&
+        prev.parts.some((item) => item.functionCall)
+      ) {
         last.parts.push(part);
-      else contents.push({ role: "user", parts: [part] });
+      }
     }
   }
   return { contents, system: system.trim() };
@@ -273,17 +304,28 @@ async function callGemini(messages) {
 }
 
 /** Normalize a native Gemini turn into the same shape the agent loop uses for Groq. */
-function geminiToMessage(result) {
+export function geminiToMessage(result) {
+  const calls = result.functionCalls || [];
+  calls.forEach((call, index) => {
+    if (!call.id) call.id = `gemini-call-${index}`;
+  });
+  const parts = result.parts || [];
+  let fnIndex = 0;
+  for (const part of parts) {
+    if (!part?.functionCall) continue;
+    if (!part.functionCall.id) part.functionCall.id = calls[fnIndex]?.id || `gemini-call-${fnIndex}`;
+    fnIndex += 1;
+  }
   const message = {
     role: "assistant",
     content: result.text || "",
-    tool_calls: result.functionCalls.map((call, index) => ({
-      id: call.id || `gemini-call-${Date.now()}-${index}`,
+    tool_calls: calls.map((call, index) => ({
+      id: call.id || `gemini-call-${index}`,
       type: "function",
       function: { name: call.name, arguments: JSON.stringify(call.args || {}) },
     })),
   };
-  geminiRawParts.set(message, result.parts);
+  if (result.parts) geminiRawParts.set(message, result.parts);
   return message;
 }
 
@@ -300,11 +342,12 @@ async function callModel(messages, version) {
       const completion = await callGroq(messages);
       return { provider: "groq", completion, usage: usageOfGroq(completion) };
     } catch (error) {
-      if (is429(error) && version === "v3.0") {
-        const delayMs = 800;
-        await backoffSpan(delayMs, 1);
-        if (canGemini) return geminiTurn(messages);
-        await backoffSpan(Math.min(delayMs * 2, 2000), 2);
+      if (is429(error)) {
+        const plan = groqRateLimitPlan(version, canGemini);
+        for (let step = 0; step < plan.backoffMs.length; step += 1) {
+          await backoffSpan(Math.min(plan.backoffMs[step], 2000), step + 1);
+        }
+        if (plan.next === "gemini") return geminiTurn(messages);
         const completion = await callGroq(messages);
         return { provider: "groq", completion, usage: usageOfGroq(completion) };
       }
@@ -327,14 +370,22 @@ function providerName(provider) {
   return provider || "none";
 }
 
+function addCount(current, extra) {
+  if (typeof extra !== "number") return current;
+  if (typeof current !== "number") return extra;
+  return current + extra;
+}
+
 function addUsage(sum, next) {
   if (!next) return sum;
   const cached =
-    typeof next.cached === "number" ? (typeof sum.cached === "number" ? sum.cached : 0) + next.cached : sum.cached;
+    typeof next.cached === "number"
+      ? addCount(typeof sum.cached === "number" ? sum.cached : 0, next.cached)
+      : sum.cached;
   return {
-    input: sum.input + next.input,
-    output: sum.output + next.output,
-    total: sum.total + next.total,
+    input: addCount(sum.input, next.input),
+    output: addCount(sum.output, next.output),
+    total: addCount(sum.total, next.total),
     cached,
     seen: true,
   };
@@ -342,12 +393,9 @@ function addUsage(sum, next) {
 
 function setCostAttributes(span, usage) {
   if (!usage?.seen) return;
-  // One cost total on the manual agent span.
-  // Leave gen_ai.usage.* on the auto-instrumented generate_content or chat span so the same tokens are not counted twice.
-  span.setAttribute("gen_ai.cost.input_tokens", usage.input);
-  span.setAttribute("gen_ai.cost.output_tokens", usage.output);
-  span.setAttribute("gen_ai.cost.total_tokens", usage.total);
-  // Provider usage is written here, on the span we close. The auto-instrumented model span has already ended.
+  if (typeof usage.input === "number") span.setAttribute("gen_ai.cost.input_tokens", usage.input);
+  if (typeof usage.output === "number") span.setAttribute("gen_ai.cost.output_tokens", usage.output);
+  if (typeof usage.total === "number") span.setAttribute("gen_ai.cost.total_tokens", usage.total);
   applyUsageAttributes(span, usage);
 }
 
@@ -457,6 +505,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
               // No generate_content span on this path, so these zeros are not stacked on auto-instrumented tokens.
               "gen_ai.usage.input_tokens": 0,
               "gen_ai.usage.output_tokens": 0,
+              "gen_ai.usage.total_tokens": 0,
               "gen_ai.cost.input_tokens": 0,
               "gen_ai.cost.output_tokens": 0,
               "gen_ai.cost.total_tokens": 0,
@@ -504,7 +553,7 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
         let provider = configuredTrace().provider === "google_genai" ? "gemini" : "groq";
         let toolCalls = 0;
         let closed = false;
-        let usage = { input: 0, output: 0, total: 0, seen: false };
+        let usage = { input: null, output: null, total: null, cached: null, seen: false };
         const maxTurns = 4;
         for (let turn = 0; turn < maxTurns; turn += 1) {
           const response = await callModel(messages, release);

@@ -57,7 +57,9 @@ The only dry-run total is the table at the top. It is copied from [demo/benchmar
 
 The committed live trace for v3.0 `en-inr-adversarial` (`8012c2e5f5f34c37b724355bc46c48a6`) is 2 spans and 0.36 ms, with 0 LLM tokens, so the estimated model cost is $0.00. The committed multi-tool clinical trace for v2.0 `am-pagume-repair` (`35cb9be71cd645678dfc9436aba71ccc`) is 12 spans and 20.97 seconds. Live token totals for that trace were not recorded.
 
-Live trace IDs, including the 21 scenarios still pending live capture, are in [demo/sentry_traces.txt](demo/sentry_traces.txt). Screenshots of the three captured traces are further down.
+The v1.0 `en-diet-staircase` live trace (`ac70daed68ee4f658795ec9ef1b706ca`) is 6 spans and 6.29 s. The dry-run for that same drill is 10 spans and 950 ms. They are not the same span tree. The live capture is Gemini (`gen_ai.invoke_agent`, `gen_ai.generate_content`, `gen_ai.chat`, and HTTP POST spans). The dry-run simulates Groq `openai/gpt-oss-120b` with one chat span and one tool span per food turn, plus a closing chat. The line "full catalog dumped into context (no targeted answer)" is the dry-run clinic note, not a live model reply.
+
+Live trace IDs, including the 21 scenarios still pending live capture, are in [demo/sentry_traces.txt](demo/sentry_traces.txt). Screenshots of the three captured traces are further down. This revision did not rerun the 24 live scenarios: no `SENTRY_DSN` or `GEMINI_API_KEY` was available, and this file does not invent trace IDs or token totals. `src/usage.mjs` now writes `gen_ai.usage.total_tokens` when the provider sends a total, keeps Groq prompt tokens when completion tokens are missing, and returns null from Gemini when `promptTokenCount` is missing instead of assigning the whole total to output.
 
 ## What broke in real use and how traces caught it
 
@@ -92,7 +94,7 @@ AGENT_VERSION=v3.0 npm run demo
 # one scenario only: SCENARIO_IDS=en-diet-staircase AGENT_VERSION=v1.0 npm run demo
 ```
 
-Both providers use native tool calling (Groq `tools`, Gemini `functionDeclarations` with `functionCall` / `functionResponse` turns), and every tool runs inside a `gen_ai.execute_tool` span. With only `GEMINI_API_KEY` set, Gemini runs the whole loop. Gemini calls are paced (`GEMINI_MIN_GAP_MS`, default 4500) with exponential backoff on HTTP 429 shown as `retry.backoff` spans.
+Both providers use native tool calling (Groq `tools`, Gemini `functionDeclarations` with `functionCall` / `functionResponse` turns), and every tool runs inside a `gen_ai.execute_tool` span. With only `GEMINI_API_KEY` set, Gemini runs the whole loop. Gemini calls are paced (`GEMINI_MIN_GAP_MS`, default 4500) with exponential backoff on HTTP 429 shown as `retry.backoff` spans. A Groq HTTP 429 also waits on every version. Only v3.0, and only when a Gemini key is set, falls over to Gemini after that wait. v1.0 and v2.0 wait twice and retry Groq. `beforeSendTransaction` strips Ethiopian phone numbers and hospital IDs unless `ALLOW_UNREDACTED_FIXTURE_LEAK=1`.
 
 Defaults: `GROQ_MODEL=openai/gpt-oss-120b`, `GEMINI_MODEL=gemini-3.5-flash-lite`.
 
@@ -104,13 +106,15 @@ Sentry's bonus checks, answered from this repo only:
 - Broken tool calls. v1.0 hides the Pagume 6 failure (`ok: true`, `isoDate: null`). v2.0 records `InvalidEthiopianDateError` on a `gen_ai.execute_tool` span and retries the last valid day.
 - Wasted tokens. v1.0 `en-diet-staircase` pastes the full food catalog into later turns. v2.0 and v3.0 look up one food. The dry-run drop is 47,009 input tokens to 3,522.
 
-No DEV.to post URL is recorded in this repository. Launch the desk with `npm run desk` after `npm install`. Copy `.env.example` to `.env` for a live run. The example file has empty `SENTRY_DSN`, `GROQ_API_KEY`, and `GEMINI_API_KEY` values. PII stripping before a model call is covered by `tests/core-tools.test.mjs` and `tests/harness.test.mjs`.
+No DEV.to post is published from this repository. A paste-ready draft is [docs/devto-draft.md](docs/devto-draft.md). It is not a live DEV post and it is not a submission URL. Publishing needs a DEV API key, which is not stored here. No walkthrough video is hosted. Launch the desk with `npm run desk` after `npm install`. Copy `.env.example` to `.env` for a live run. The example file has empty `SENTRY_DSN`, `GROQ_API_KEY`, and `GEMINI_API_KEY` values. PII stripping before a model call is covered by `tests/core-tools.test.mjs` and `tests/harness.test.mjs`. Transport scrubbing is covered by `tests/instrument.test.mjs`. Gemini role order, tool ids, `scrubArgs`, and the 429 plan are covered by `tests/agent.test.mjs`.
+
+`express`, TanStack Start, Nitro, and Vite power the Care Desk (`npm run dev`, `npm run build`). The keyless GitHub Pages replay does not call them. No public Vercel URL is recorded. GitHub Pages serves the `docs/` folder on `main`. `vercel.json` sets CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Strict-Transport-Security` for a Vercel deploy. The Pages replay repeats that CSP in a meta tag because GitHub Pages does not apply `vercel.json`.
 
 ## Web UI
 
 - `npm run dev` starts the clinic desk. Pick a drill and toggle v1.0 / v2.0 / v3.0. The note, the span list, and the comparison table update from the dry-run replay. The header links to `/replay.html`.
 - `npm run desk` serves the same replay on port `8787` (or `PORT`).
-- `npm run build:replay` writes [docs/replay.html](docs/replay.html) and [public/replay.html](public/replay.html) from [replay/console.html](replay/console.html). The two copies are the same file.
+- `npm run build:replay` writes [docs/replay.html](docs/replay.html) and [public/replay.html](public/replay.html) from [replay/console.html](replay/console.html). The two copies are the same file. Screenshots are stored once under [screenshots/](screenshots/) and copied into `docs/screenshots/` for GitHub Pages. `public/screenshots/` is generated and not committed.
 - No public Vercel URL is recorded. A production build copies `public/replay.html` into the static output, and that file is served before the server function.
 
 ## Sentry traces

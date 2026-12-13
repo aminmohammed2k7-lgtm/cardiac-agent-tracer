@@ -50,8 +50,16 @@ function signedPercent(before, after) {
 
 function commas(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) return String(value);
-  if (!Number.isInteger(value)) return String(value);
-  return value.toLocaleString("en-US");
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: Number.isInteger(value) ? 0 : 1 }).format(value);
+}
+
+/** Table 2 latency. Totals at or above 100 ms are grouped integers. Sub-100 ms keep one decimal. */
+export function formatMs(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "not recorded";
+  if (Math.abs(value) >= 100) {
+    return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(value))} ms`;
+  }
+  return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value)} ms`;
 }
 
 function meanLabel(value) {
@@ -263,7 +271,7 @@ function summaryRows(report) {
       const geminiPer = perThousand(row.estimatedCostUsd, 8);
       return `<tr>${rowCells([
         version,
-        `${commas(row.latencyMs)} ms`,
+        formatMs(row.latencyMs),
         commas(row.modelCalls),
         commas(row.toolCalls),
         commas(row.inputTokens),
@@ -282,7 +290,7 @@ function stackSummary(report) {
       const row = report.summary[version];
       const geminiPer = perThousand(row.estimatedCostUsd, 8);
       return stackCard(version, [
-        ["Latency", `${commas(row.latencyMs)} ms`],
+        ["Latency", formatMs(row.latencyMs)],
         ["Models", commas(row.modelCalls)],
         ["Tools", commas(row.toolCalls)],
         ["Input tokens", commas(row.inputTokens)],
@@ -359,7 +367,8 @@ function judgeRows(report) {
 function drillButtons(report) {
   const seen = [];
   for (const run of report.runs) {
-    if (!seen.some((item) => item.id === run.scenarioId)) seen.push(run);
+    if (seen.some((item) => item.scenarioId === run.scenarioId)) continue;
+    seen.push(run);
   }
   return seen
     .map((run) => {
@@ -373,9 +382,9 @@ function versionCards(report) {
   return ["v1.0", "v2.0", "v3.0"]
     .map((version) => {
       const run = report.runs.find((item) => item.version === version && item.scenarioId === "en-diet-staircase");
-      if (!run) return `<article class="note"><h2>${version}</h2><p>No replay for this version.</p></article>`;
+      if (!run) return `<article class="note"><h3>${version}</h3><p>No replay for this version.</p></article>`;
       const pressed = version === "v1.0" ? "true" : "false";
-      return `<article class="note version" aria-pressed="${pressed}"><h2>${escapeHtml(version)}</h2><dl class="stats"><dt>Spans</dt><dd>${run.spans.length}</dd><dt>Dry-run latency</dt><dd>${commas(run.latencyMs)} ms</dd><dt>Tool calls</dt><dd>${run.toolCalls}</dd><dt>Input tokens</dt><dd>${commas(run.inputTokens)}</dd></dl></article>`;
+      return `<article class="note version" aria-pressed="${pressed}"><h3>${escapeHtml(version)}</h3><dl class="stats"><dt>Spans</dt><dd>${run.spans.length}</dd><dt>Dry-run latency</dt><dd>${formatMs(run.latencyMs)}</dd><dt>Tool calls</dt><dd>${run.toolCalls}</dd><dt>Input tokens</dt><dd>${commas(run.inputTokens)}</dd></dl></article>`;
     })
     .join("");
 }
@@ -393,7 +402,7 @@ function waterfallStatic(run) {
 
 function contrastCard(run) {
   if (!run) return `<article class="note"><p>No replay for this version.</p></article>`;
-  return `<article class="note"><h2>${escapeHtml(run.version)}</h2><p>${escapeHtml(commas(run.latencyMs))} ms dry-run. ${run.spans.length} spans. ${commas(run.inputTokens)} input tokens. ${run.piiLeak ? "PII in the span." : "No raw identifiers in the span."}</p></article>`;
+  return `<article class="note"><h3>${escapeHtml(run.version)}</h3><p>${escapeHtml(formatMs(run.latencyMs))} dry-run. ${run.spans.length} spans. ${commas(run.inputTokens)} input tokens. ${run.piiLeak ? "PII in the span." : "No raw identifiers in the span."}</p></article>`;
 }
 
 function flagshipBits(report) {
@@ -402,6 +411,9 @@ function flagshipBits(report) {
   return {
     title: run ? run.title : "English warfarin diet",
     live: "Live trace ID: ac70daed68ee4f658795ec9ef1b706ca. Duration 6.29 s. Spans 6. Tokens not recorded.",
+    reconcile: run
+      ? `Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca recorded 6 spans and 6.29 s. The waterfall on this page is the dry-run: ${run.spans.length} spans and ${formatMs(run.latencyMs)}, simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note "full catalog dumped into context (no targeted answer)" is the local harness, not a live model reply. Live tokens on that trace were not recorded.`
+      : "The waterfall is the dry-run harness, not a captured Sentry span tree.",
     insight: "Each food turn dumps the full trilingual catalog into the next model call. Input tokens climb like a staircase.",
     asked: run ? run.prompt : "",
     note: run ? run.clinicNote : "",
@@ -436,14 +448,8 @@ function insertToken(template, token, value) {
   return template.replace(token, () => value);
 }
 
-function writeBenchmarkFiles(bench, report) {
+export function renderReplayHtml(bench, report) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-  mkdirSync(path.join(root, "demo"), { recursive: true });
-  mkdirSync(path.join(root, "public"), { recursive: true });
-  const pretty = `${JSON.stringify(bench, null, 2)}\n`;
-  writeFileSync(path.join(root, "demo", "benchmark.json"), pretty);
-  writeFileSync(path.join(root, "demo", "benchmark.md"), benchmarkMarkdown(bench));
-  writeFileSync(path.join(root, "public", "benchmark.json"), pretty);
   const templatePath = path.join(root, "replay", "console.html");
   let html = readFileSync(templatePath, "utf8");
   const benchJson = JSON.stringify(bench).replaceAll("<", "\\u003c");
@@ -464,6 +470,7 @@ function writeBenchmarkFiles(bench, report) {
   html = insertToken(html, "__VERSION_CARDS__", flagship.versions);
   html = insertToken(html, "__DRILL_TITLE__", escapeHtml(flagship.title));
   html = insertToken(html, "__DRILL_LIVE__", escapeHtml(flagship.live));
+  html = insertToken(html, "__SPAN_RECONCILE__", escapeHtml(flagship.reconcile));
   html = insertToken(html, "__INSIGHT_TEXT__", escapeHtml(flagship.insight));
   html = insertToken(html, "__ASKED_TEXT__", escapeHtml(flagship.asked));
   html = insertToken(html, "__NOTE_TEXT__", escapeHtml(flagship.note));
@@ -472,6 +479,19 @@ function writeBenchmarkFiles(bench, report) {
   html = insertToken(html, "__V1V3_STATIC__", flagship.side);
   html = insertToken(html, "__TRACE_ROWS__", traceRows());
   if (html.includes("__")) throw new Error("replay template still has a placeholder");
+  return html;
+}
+
+function writeBenchmarkFiles(bench, report) {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+  mkdirSync(path.join(root, "demo"), { recursive: true });
+  mkdirSync(path.join(root, "public"), { recursive: true });
+  const pretty = `${JSON.stringify(bench, null, 2)}\n`;
+  writeFileSync(path.join(root, "demo", "benchmark.json"), pretty);
+  writeFileSync(path.join(root, "demo", "benchmark.md"), benchmarkMarkdown(bench));
+  writeFileSync(path.join(root, "public", "benchmark.json"), pretty);
+  const snap = slimSnapshot(report);
+  const html = renderReplayHtml(bench, report);
   writeFileSync(path.join(root, "public", "replay.html"), html);
   writeFileSync(path.join(root, "public", "replay-snapshot.json"), `${JSON.stringify(snap, null, 2)}\n`);
   const liveIndex = {

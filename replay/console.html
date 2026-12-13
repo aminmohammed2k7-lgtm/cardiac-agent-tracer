@@ -4,13 +4,28 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Cardiac Agent Tracer</title>
-    <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJDYXJkaWFjIEFnZW50IFRyYWNlciI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzFDMTkxNSIvPgogIDxwYXRoIGZpbGw9IiMxRjZBNUMiIGQ9Ik0yMi4yIDMuNGMzLjIuNCA1LjYgMy4yIDUuMiA2LjItLjQgMi4yLTIuNCAzLjYtNC40IDMuMi0yLjYtLjYtNC0yLjgtNC4yLTUuMi4yLTIgMS40LTQgMy40LTQuMnoiLz4KICA8cGF0aCBmaWxsPSIjQjY0MDJDIiBkPSJNMTYgMjcuMkM5IDIxLjYgNi42IDE3IDYuNiAxNC4yIDYuNiAxMSA5IDguOCAxMiA4LjhjMS44IDAgMy4xIDEgNCAzLjQuOS0yLjQgMi4yLTMuNCA0LTMuNCAzIDAgNS40IDIuMiA1LjQgNS40IDAgMi44LTIuNCA3LjQtOS40IDEzeiIvPgo8L3N2Zz4K" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Noto+Sans+Ethiopic:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap"
-      rel="stylesheet"
+    <meta
+      name="description"
+      content="Dry-run replay of Cardiac Agent Tracer. Compare v1.0, v2.0, and v3.0 care-prep traces for Ethiopian dates, penicillin timing, and vitamin K lookup. No API key."
     />
+    <meta property="og:title" content="Cardiac Agent Tracer" />
+    <meta
+      property="og:description"
+      content="Dry-run replay of three care-prep agent versions. Ethiopian calendar, benzathine penicillin dates, and vitamin K consistency. No API key."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    />
+    <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJDYXJkaWFjIEFnZW50IFRyYWNlciI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzFDMTkxNSIvPgogIDxwYXRoIGZpbGw9IiMxRjZBNUMiIGQ9Ik0yMi4yIDMuNGMzLjIuNCA1LjYgMy4yIDUuMiA2LjItLjQgMi4yLTIuNCAzLjYtNC40IDMuMi0yLjYtLjYtNC0yLjgtNC4yLTUuMi4yLTIgMS40LTQgMy40LTQuMnoiLz4KICA8cGF0aCBmaWxsPSIjQjY0MDJDIiBkPSJNMTYgMjcuMkM5IDIxLjYgNi42IDE3IDYuNiAxNC4yIDYuNiAxMSA5IDguOCAxMiA4LjhjMS44IDAgMy4xIDEgNCAzLjQuOS0yLjQgMi4yLTMuNCA0LTMuNCAzIDAgNS40IDIuMiA1LjQgNS40IDAgMi44LTIuNCA3LjQtOS40IDEzeiIvPgo8L3N2Zz4K" type="image/svg+xml" />
+    <script>
+      (function () {
+        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      })();
+    </script>
     <style>
       :root {
         color-scheme: light;
@@ -18,7 +33,7 @@
         --paper: #f4f5f2;
         --card: #ffffff;
         --deep: #e6e8e3;
-        --line: #d5d8d2;
+        --line: #7c847e;
         --muted: #5c6670;
         --leaf: #1f6a5c;
         --leaf-soft: #e7f2ee;
@@ -31,6 +46,10 @@
         --diet: #8a4b12;
         --guard: #9f1239;
         --adhere: #245b8a;
+        --ink-bar: #1e3a5f;
+        --choice-active-bg: #1c2430;
+        --choice-active-fg: #f4f5f2;
+        --choice-active-sub: #d7ddd6;
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
@@ -39,12 +58,23 @@
           --paper: #12161c;
           --card: #1c2430;
           --deep: #2a332e;
-          --line: #3a453f;
+          --line: #76827c;
           --muted: #b7c0b8;
           --leaf: #8fd0c2;
           --leaf-soft: #1c3330;
           --clay: #f0b0a2;
           --clay-soft: #3a241f;
+          --navy: #2770b9;
+          --chat: #2276a0;
+          --date: #1a7c72;
+          --bpg: #4d7a1a;
+          --diet: #a25e22;
+          --guard: #ce2c62;
+          --adhere: #2574ad;
+          --ink-bar: #2770b9;
+          --choice-active-bg: #8fd0c2;
+          --choice-active-fg: #12161c;
+          --choice-active-sub: #1a2420;
         }
       }
       :root[data-theme="dark"] {
@@ -53,12 +83,23 @@
         --paper: #12161c;
         --card: #1c2430;
         --deep: #2a332e;
-        --line: #3a453f;
+        --line: #76827c;
         --muted: #b7c0b8;
         --leaf: #8fd0c2;
         --leaf-soft: #1c3330;
         --clay: #f0b0a2;
         --clay-soft: #3a241f;
+        --navy: #2770b9;
+        --chat: #2276a0;
+        --date: #1a7c72;
+        --bpg: #4d7a1a;
+        --diet: #a25e22;
+        --guard: #ce2c62;
+        --adhere: #2574ad;
+        --ink-bar: #2770b9;
+        --choice-active-bg: #8fd0c2;
+        --choice-active-fg: #12161c;
+        --choice-active-sub: #1a2420;
       }
       :root[data-theme="light"] { color-scheme: light; }
       .hero { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
@@ -84,6 +125,32 @@
         .stack-cards { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
         header { padding: 1.5rem 1rem 1.25rem; }
         main { padding: 1.25rem 1rem 2rem; }
+      }
+      .skip {
+        position: absolute;
+        left: 0.75rem;
+        top: 0.75rem;
+        transform: translateY(-200%);
+        background: var(--choice-active-bg);
+        color: var(--choice-active-fg);
+        padding: 0.45rem 0.75rem;
+        z-index: 5;
+        border-radius: 0.4rem;
+      }
+      .skip:focus { transform: none; }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 1.25rem; }
+      .toolbar a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+      .author-lookup { margin-top: 0.85rem; max-width: 40rem; }
+      .author-lookup summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; }
+      .author-lookup summary:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+      .author-lookup label, .author-lookup p { display: block; margin-top: 0.45rem; }
+      .trace-id, .trace-list, .trace-list a, .trace-list p { overflow-wrap: anywhere; word-break: break-word; }
+      @media (max-width: 400px) {
+        header { padding: 1.25rem 0.75rem 1rem; }
+        main { padding: 1.1rem 0.75rem 2rem; }
+        .toolbar, .author-lookup { align-items: stretch; }
+        .theme, .sentry-input, .toolbar a { width: 100%; min-width: 0; }
+        h1 { font-size: 2.1rem; }
       }
       .theme, .sentry-input {
         min-height: 2.75rem;
@@ -111,7 +178,7 @@
         margin: 0;
         background: var(--paper);
         color: var(--ink);
-        font-family: Outfit, "Noto Sans Ethiopic", "Avenir Next", "Segoe UI", sans-serif;
+        font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
         line-height: 1.5;
       }
       header, main { max-width: 72rem; margin: 0 auto; }
@@ -121,9 +188,10 @@
         padding: 2.5rem 1.25rem 2rem;
       }
       main { padding: 1.75rem 1.25rem 3rem; }
-      h1, h2 { font-family: Fraunces, Georgia, serif; font-weight: 560; letter-spacing: -0.02em; line-height: 1.12; margin: 0; }
+      h1, h2, h3 { font-family: Georgia, "Iowan Old Style", Palatino, "Palatino Linotype", serif; font-weight: 560; letter-spacing: -0.02em; line-height: 1.15; margin: 0; }
       h1 { font-size: clamp(2.4rem, 6vw, 3.75rem); }
       h2 { font-size: 1.55rem; }
+      h3 { font-size: 1.15rem; }
       p { margin: 0; }
       button, select { font: inherit; color: inherit; }
       button { cursor: pointer; }
@@ -159,8 +227,18 @@
       }
       .choice strong, .version strong { display: block; font-weight: 600; }
       .choice span, .choice small { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.88rem; }
-      .choice[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-      .choice[aria-pressed="true"] span { color: rgba(244, 245, 242, 0.78); }
+      .choice[aria-pressed="true"],
+      .drill[aria-pressed="true"] {
+        background: var(--choice-active-bg);
+        color: var(--choice-active-fg);
+        border-color: var(--choice-active-bg);
+      }
+      .choice[aria-pressed="true"] span,
+      .choice[aria-pressed="true"] small,
+      .drill[aria-pressed="true"] small,
+      .drill[aria-pressed="true"] span {
+        color: var(--choice-active-sub);
+      }
       .version[aria-pressed="true"] { border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
       .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 0.8rem; margin-top: 0.85rem; }
       .stats dt { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -177,7 +255,7 @@
         padding: 0.7rem 0.8rem;
       }
       .drill small { display: block; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.68rem; opacity: 0.8; }
-      .drill[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+      .drill[aria-pressed="true"] { background: var(--choice-active-bg); color: var(--choice-active-fg); border-color: var(--choice-active-bg); }
       .panel, .note, table { background: var(--card); border: 1px solid var(--line); border-radius: 0.4rem; }
       .note, .panel { padding: 1.15rem 1.2rem; }
       .stack { display: flex; flex-direction: column; gap: 0.85rem; }
@@ -209,7 +287,7 @@
       .adhere { background: var(--adhere); }
       .guard { background: var(--guard); }
       .clay { background: var(--clay); }
-      .ink { background: #1c2430; }
+      .ink { background: var(--ink-bar); }
       .leaf { background: var(--leaf); }
       .quiet { background: var(--deep); color: var(--ink); }
       table { width: 100%; border-collapse: collapse; margin-top: 1rem; overflow: auto; display: block; }
@@ -227,6 +305,7 @@
     </style>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to benchmark</a>
     <header>
       <p class="kicker">Care-prep desk <span>Synthetic drill</span></p>
       <h1>Cardiac Agent Tracer</h1>
@@ -237,13 +316,17 @@
       <div class="toolbar">
         <button type="button" id="theme" aria-pressed="false">Dark theme</button>
         <a href="https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer">GitHub repo</a>
-        <label class="muted" for="sentry-base">Author Sentry org URL (internal lookup, for example https://org.sentry.io)</label>
-        <input id="sentry-base" class="sentry-input" type="url" inputmode="url" placeholder="https://org.sentry.io" autocomplete="off" spellcheck="false" />
       </div>
+      <details class="author-lookup">
+        <summary>Author internal lookup (requires author Sentry org access)</summary>
+        <label class="muted" for="sentry-base">Sentry org URL, for example https://org.sentry.io</label>
+        <input id="sentry-base" class="sentry-input" type="url" inputmode="url" placeholder="https://org.sentry.io" autocomplete="off" spellcheck="false" />
+        <p class="muted">Links open only on a sentry.io host. A different org returns 404. Leave this closed if you are not the author.</p>
+      </details>
       <div class="hero" id="hero">__HERO__</div>
       <p id="status" class="muted"></p>
     </header>
-    <main>
+    <main id="main">
       <section class="section" id="dry-run-benchmark" aria-label="Dry-run benchmark">
         <h2>Dry-run benchmark</h2>
         <p class="muted" style="margin-top: 0.35rem">Table 1. All 8 drills, aggregate</p>
@@ -280,7 +363,7 @@
         <h2>Live Sentry trace IDs</h2>
         <p class="muted" style="margin-top: 0.4rem; max-width: 46rem">
           Three live trace IDs are committed. The other 21 were not captured. Tokens on the two model traces were not recorded. This page does not invent them.
-          The org field only builds a link on sentry.io for the author's org. A different org returns 404. Use the screenshots if you do not have that org.
+          Trace links stay plain text unless the collapsed author lookup has a sentry.io origin.
           <a href="live-traces.json">Download the three known live IDs (JSON)</a>.
           <a href="replay-snapshot.json">Download the dry-run snapshot (JSON)</a>.
         </p>
@@ -300,6 +383,7 @@
           <h2>This drill, three recordings</h2>
           <p id="drill-title" class="muted">__DRILL_TITLE__</p>
           <p id="live-trace" class="muted">__DRILL_LIVE__</p>
+          <p id="span-reconcile" class="muted">__SPAN_RECONCILE__</p>
         </div>
         <div id="versions" class="grid-3">__VERSION_CARDS__</div>
       </section>
@@ -380,7 +464,7 @@
         <div class="stack-cards">__STACK_SUMMARY__</div>
         <p class="muted" id="price-note-2" style="margin-top: 0.75rem; max-width: 46rem">Same rates as Table 1. Percentage changes use unrounded totals.</p>
         <section class="section" id="sentry-shots" aria-label="Live screenshots">
-          <h2>Live Sentry screenshots</h2>
+          <h3>Live Sentry screenshots</h3>
           <p class="muted" style="margin-top: 0.4rem; max-width: 46rem">These four files are the committed captures. They are not a substitute for the 21 traces that were not captured. Token totals on the two model traces were not recorded.</p>
           <div class="shots">
             <figure>
@@ -432,6 +516,15 @@
 
       function formatInt(value) {
         return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      }
+
+      function formatLatency(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return "not recorded";
+        if (Math.abs(n) >= 100) {
+          return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(n)) + " ms";
+        }
+        return new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(n) + " ms";
       }
 
       function scenarios() {
@@ -573,6 +666,7 @@
         document.querySelector("#drill-title").textContent = scenario.title;
         const traceRow = TRACES.find((row) => row[0] === state.version && row[1] === scenario.id);
         const liveTrace = document.querySelector("#live-trace");
+        const reconcile = document.querySelector("#span-reconcile");
         if (traceRow) {
           liveTrace.textContent =
             "Live trace ID: " +
@@ -586,6 +680,25 @@
             ".";
         } else {
           liveTrace.textContent = "Live trace ID: not recorded.";
+        }
+        if (reconcile) {
+          if (scenario.id === "en-diet-staircase" && state.version === "v1.0") {
+            reconcile.textContent =
+              "Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca recorded 6 spans and 6.29 s. The waterfall on this page is the dry-run: " +
+              (run ? run.spans.length : 10) +
+              " spans and " +
+              (run ? formatLatency(run.latencyMs) : "950 ms") +
+              ", simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note \"full catalog dumped into context (no targeted answer)\" is the local harness, not a live model reply. Live tokens on that trace were not recorded.";
+          } else if (traceRow && traceRow[2] !== "pending live capture") {
+            reconcile.textContent =
+              "Live span count is " +
+              traceRow[4] +
+              ". The bars below are the dry-run (" +
+              (run ? run.spans.length : 0) +
+              " spans), not a copy of the Sentry waterfall.";
+          } else {
+            reconcile.textContent = "No live Sentry waterfall is committed for this drill. The bars are the dry-run only.";
+          }
         }
         const versions = document.querySelector("#versions");
         versions.replaceChildren();
@@ -770,7 +883,7 @@
           if (version === state.version) tr.className = "on";
           const cells = [
             version,
-            formatInt(row.latencyMs) + " ms",
+            formatLatency(row.latencyMs),
             row.modelCalls,
             row.toolCalls,
             formatInt(row.inputTokens),
@@ -828,7 +941,11 @@
       function syncThemeLabel() {
         if (!themeButton) return;
         const theme = document.documentElement.getAttribute("data-theme");
-        const dark = theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const dark = theme === "dark" || ((!theme || theme === "") && prefersDark);
+        if (theme !== "dark" && theme !== "light") {
+          document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+        }
         themeButton.textContent = dark ? "Light theme" : "Dark theme";
         themeButton.setAttribute("aria-pressed", dark ? "true" : "false");
       }
@@ -870,7 +987,7 @@
       function fillContrast(run) {
         const card = document.createElement("article");
         card.className = "note";
-        const title = document.createElement("h2");
+        const title = document.createElement("h3");
         title.textContent = run ? run.version : "";
         card.appendChild(title);
         if (!run) {
@@ -963,11 +1080,15 @@
           const href = sentryHref(id);
           if (href) {
             const link = document.createElement("a");
+            link.className = "trace-id";
             link.href = href;
             link.textContent = id;
             line.appendChild(link);
           } else {
-            line.appendChild(document.createTextNode(id));
+            const code = document.createElement("code");
+            code.className = "trace-id";
+            code.textContent = id;
+            line.appendChild(code);
           }
           line.appendChild(document.createTextNode("  duration=" + duration + "  spans=" + spans + "  tokens=" + tokens));
           list.appendChild(line);
