@@ -266,7 +266,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
             <h2 className="font-display text-2xl">Open a drill</h2>
             <p className="text-sm text-muted">Three flagship drills</p>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3" role="group" aria-label="Flagship drills">
             {JUDGE_DRILLS.map((item) => {
               const selected = item.id === scenario.id;
               return (
@@ -286,7 +286,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                   <span
                     className={
                       "mt-1 block text-sm leading-snug " +
-                      (selected ? "text-paper/80" : "text-muted")
+                      (selected ? "text-paper" : "text-muted")
                     }
                   >
                     {item.detail}
@@ -302,7 +302,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
             <h2 className="font-display text-2xl">This drill, three recordings</h2>
             <p className="mt-1 text-sm text-muted">{scenario.title}</p>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3" role="group" aria-label="Version of this drill">
             {peers.map((peer, index) => {
               const item = VERSIONS[index];
               const selected = item === version;
@@ -349,7 +349,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
               <h2 className="font-display text-2xl">All eight drills</h2>
               <p className="text-sm text-muted">EN, AM, OM</p>
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2" role="group" aria-label="All eight drills">
               {catalog.scenarios.map((item) => {
                 const selected = item.id === scenario.id;
                 return (
@@ -365,7 +365,12 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                         : "border-line bg-card text-ink hover:border-ink")
                     }
                   >
-                    <span className="block text-xs tracking-[0.14em] uppercase opacity-80">
+                    <span
+                      className={
+                        "block text-xs tracking-[0.14em] uppercase " +
+                        (selected ? "opacity-100" : "opacity-80")
+                      }
+                    >
                       {LANG[item.language]}
                     </span>
                     <span className="mt-1 block text-base leading-snug font-medium">
@@ -499,16 +504,16 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
             <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-muted">
-                  <th className="py-2 pr-3 font-medium">Version</th>
-                  <th className="py-2 pr-3 font-medium">Dry-run sum</th>
-                  <th className="py-2 pr-3 font-medium">Models</th>
-                  <th className="py-2 pr-3 font-medium">Tools</th>
-                  <th className="py-2 pr-3 font-medium">In</th>
-                  <th className="py-2 pr-3 font-medium">Out</th>
-                  <th className="py-2 pr-3 font-medium">Gemini USD est.</th>
-                  <th className="py-2 pr-3 font-medium">Groq USD est.</th>
-                  <th className="py-2 pr-3 font-medium">PII leaks</th>
-                  <th className="py-2 font-medium">Tool errors</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Version</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Dry-run sum</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Models</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Tools</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Input tokens</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Output tokens</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Gemini USD est.</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Groq USD est.</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">PII leaks</th>
+                  <th scope="col" className="py-2 font-medium">Tool errors</th>
                 </tr>
               </thead>
               <tbody>

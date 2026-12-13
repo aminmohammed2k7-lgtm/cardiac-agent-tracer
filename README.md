@@ -2,6 +2,14 @@
 
 Open the keyless Replay Console: [https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/). The root page redirects to [replay.html](https://aminmohammed2k7-lgtm.github.io/cardiac-agent-tracer/replay.html). No API key and no Sentry DSN. The same page is [docs/replay.html](docs/replay.html). `npm run build:replay` writes identical bytes to that file and [public/replay.html](public/replay.html).
 
+## For a judge
+
+The working demo is the replay link above. Read these three answers before the long tables. Every number below is already in this file or in [demo/sentry_traces.txt](demo/sentry_traces.txt). Nothing here is a new measurement.
+
+1. What reached Sentry. The v1.0 diet trace `ac70daed68ee4f658795ec9ef1b706ca` is 6 spans and 6.29 s, with two `gen_ai.generate_content` calls and one diet tool. The v2.0 Pagume trace `35cb9be71cd645678dfc9436aba71ccc` is 12 spans and 20.97 s. The v3.0 refusal `8012c2e5f5f34c37b724355bc46c48a6` is 2 spans, 0.36 ms, and 0 LLM tokens. Token totals on the two model traces were not recorded. 21 of 24 runs are not mapped. Screenshot 01 is Explore, Traces, not an AI Agents overview. There is no Broken waterfall screenshot and no Conversations screenshot.
+2. What those traces explain. In the dry-run, v1.0 returns `{ ok: true, isoDate: null }` for a Pagume day that does not exist, and the tool span stays successful. v2.0 records the error and retries the last valid day. The committed v2.0 image has green status dots, so that red badge is not in the screenshot. Dry-run input tokens fall from 47,009 to 3,522. That drop is `ceil(chars / 4)`, not a live provider total.
+3. What is original. The drills are a synthetic Ethiopian clinic: a 13-month calendar, a 28-day penicillin date, and vitamin K consistency. This is not a medical device. [Cardiac Companion](https://github.com/aminmohammed2k7-lgtm/cardiac-companion) is a different repository.
+
 ## Dry-run numbers
 
 `npm run eval` writes [demo/benchmark.json](demo/benchmark.json). `npm run bench` and `npm run build:replay` are the same command. These are dry-run timings, not live Sentry durations. Tokens are the harness estimate, `ceil(chars / 4)`. Gemini USD uses `gemini-3.5-flash-lite` at $0.30 per 1M input and $2.50 per 1M output. Groq USD uses the same token counts at $0.15 per 1M input and $0.75 per 1M output for `openai/gpt-oss-120b`. Prompt cache tokens were not recorded. Live version totals were not recorded. Percentage changes below use the unrounded totals, not the four-decimal cells.

@@ -220,7 +220,7 @@
       .lede { margin-top: 1rem; max-width: 40rem; color: var(--muted); font-size: 1.05rem; }
       .warn { margin-top: 1.25rem; max-width: 40rem; border-left: 1px solid var(--clay); padding-left: 0.9rem; font-size: 0.92rem; }
       .section { margin-top: 1.75rem; }
-      .section-head { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; margin-bottom: 0.75rem; }
+      .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem 1rem; align-items: baseline; margin-bottom: 0.75rem; }
       .muted { color: var(--muted); }
       .grid-3 { display: grid; gap: 0.75rem; }
       @media (min-width: 800px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
@@ -262,7 +262,8 @@
         border-radius: 0.4rem;
         padding: 0.7rem 0.8rem;
       }
-      .drill small { display: block; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.68rem; opacity: 0.8; }
+      .drill small { display: block; letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.68rem; }
+      .drill[aria-pressed="true"] small { opacity: 1; }
       .drill[aria-pressed="true"] { background: var(--choice-active-bg); color: var(--choice-active-fg); border-color: var(--choice-active-bg); }
       .panel, .note, table { background: var(--card); border: 1px solid var(--line); border-radius: 0.4rem; }
       .note, .panel { padding: 1.15rem 1.2rem; }
@@ -336,7 +337,7 @@
         <p id="sentry-help" class="muted">Links open only on a sentry.io host. A different org returns 404. Leave this closed if you are not the author.</p>
       </details>
       <div class="hero" id="hero"><a class="metric" href="#dry-run-benchmark"><span>Input tokens, v1.0 to v3.0</span><strong>-92.5%</strong></a><a class="metric" href="#cost-comparison"><span>Gemini USD, v1.0 to v3.0</span><strong>-81.7%</strong></a><a class="metric" href="#open-a-drill"><span>Silent failures</span><strong>1 to 0</strong></a><a class="metric" href="#visit-note"><span>PII leaks sent to model</span><strong>1 to 0</strong></a></div>
-      <p id="status" class="muted"></p>
+      <p id="status" class="muted" role="status" aria-live="polite"></p>
     </header>
     <main id="main">
       <section class="section" id="dry-run-benchmark" aria-label="Dry-run benchmark">
@@ -357,8 +358,8 @@
                 <th scope="col">Mean spans</th>
                 <th scope="col">Tool error rate</th>
                 <th scope="col">Silent failures</th>
-                <th scope="col">In tok</th>
-                <th scope="col">Out tok</th>
+                <th scope="col">Input tokens</th>
+                <th scope="col">Output tokens</th>
                 <th scope="col">Gemini USD</th>
                 <th scope="col">Groq USD</th>
                 <th scope="col">Gemini USD / 1,000</th>
@@ -471,8 +472,8 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
               <th scope="col">Dry-run sum</th>
               <th scope="col">Models</th>
               <th scope="col">Tools</th>
-              <th scope="col">In tok</th>
-              <th scope="col">Out tok</th>
+              <th scope="col">Input tokens</th>
+              <th scope="col">Output tokens</th>
               <th scope="col">Gemini USD</th>
               <th scope="col">Groq USD</th>
               <th scope="col">Gemini USD / 1,000</th>
@@ -710,7 +711,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
             traceRow[5] +
             ".";
         } else {
-          liveTrace.textContent = "Live trace ID: not recorded.";
+          liveTrace.textContent = "Live trace ID: not mapped.";
         }
         if (reconcile) {
           if (scenario.id === "en-diet-staircase" && state.version === "v1.0") {
@@ -1164,6 +1165,14 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
       }
 
       async function boot() {
+        document.querySelectorAll(".shots img").forEach((img) => {
+          img.addEventListener("error", () => {
+            const note = document.createElement("p");
+            note.className = "muted";
+            note.textContent = "This screenshot did not load.";
+            img.replaceWith(note);
+          });
+        });
         if (!embedded || !Array.isArray(embedded.runs) || embedded.runs.length === 0) {
           if (status) status.textContent = "Saved replay is missing. Run npm run bench, then reload.";
           return;
