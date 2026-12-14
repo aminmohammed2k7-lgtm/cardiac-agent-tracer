@@ -37,6 +37,16 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 
 6. Leave `GROQ_API_KEY` empty unless you also want the Groq path. Leave `ALLOW_UNREDACTED_FIXTURE_LEAK` unset. That keeps fixture phones and hospital IDs out of the transport.
 7. Confirm `.env` is gitignored: `git check-ignore -v .env` must print a rule. Do not commit `.env`.
+8. If the DSN is in a file, load it without printing it:
+
+```bash
+if [ -f /workspace/.sentry_dsn ]; then
+  SENTRY_DSN="$(tr -d '[:space:]' < /workspace/.sentry_dsn)"
+  export SENTRY_DSN
+fi
+```
+
+A DSN without a model key can record only the v3.0 refusal drill `en-inr-adversarial`, because that path never calls a model. Every other drill needs `GEMINI_API_KEY` or `GROQ_API_KEY`. Do not echo the file.
 
 ## 2. Run the 24 drills
 

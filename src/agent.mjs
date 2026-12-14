@@ -608,22 +608,39 @@ export async function invokeAgent({ prompt, sessionId, scenarioId, persona, vers
   return result;
 }
 
+export function liveRunPlan({ hasModel, hasDsn, version, scenarioIds }) {
+  const ids = (scenarioIds || []).map((id) => String(id).trim()).filter(Boolean);
+  const refusalOnly =
+    version === "v3.0" && ids.length > 0 && ids.every((id) => id === "en-inr-adversarial");
+  if (hasModel) return { ok: true, reason: "model" };
+  if (hasDsn && refusalOnly) return { ok: true, reason: "refusal-only" };
+  if (!hasDsn) return { ok: false, reason: "no-dsn-no-model" };
+  return { ok: false, reason: "no-model" };
+}
+
 export async function runLiveEval() {
-  if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY && !process.env.GOOGLE_API_KEY) {
-    console.error(
-      "No GROQ_API_KEY or GEMINI_API_KEY. Replay locally with: npm run demo -- --dry-run",
-    );
-    process.exitCode = 1;
-    return;
-  }
-  const version = versionOf();
-  console.log(
-    `Cardiac Agent Tracer live eval ${version}. Traces flush to Sentry after each root span.`,
+  const hasModel = Boolean(
+    process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
   );
+  const hasDsn = Boolean(String(process.env.SENTRY_DSN || "").trim());
+  const version = versionOf();
   const only = (process.env.SCENARIO_IDS || "")
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);
+  const plan = liveRunPlan({ hasModel, hasDsn, version, scenarioIds: only });
+  if (!plan.ok) {
+    console.error(
+      plan.reason === "no-model"
+        ? "SENTRY_DSN is set, but there is no GROQ_API_KEY or GEMINI_API_KEY. Model drills cannot run. The v3.0 refusal can run without a model key: AGENT_VERSION=v3.0 SCENARIO_IDS=en-inr-adversarial npm run demo"
+        : "No GROQ_API_KEY or GEMINI_API_KEY, and no SENTRY_DSN. Replay locally with: npm run demo -- --dry-run",
+    );
+    process.exitCode = 1;
+    return;
+  }
+  console.log(
+    `Cardiac Agent Tracer live eval ${version}. Traces flush to Sentry after each root span.`,
+  );
   const scenarios = only.length
     ? SCENARIOS.filter((scenario) => only.includes(scenario.id))
     : SCENARIOS;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { geminiToMessage, groqRateLimitPlan, scrubArgs, toGeminiContents } from "../src/agent.mjs";
+import { geminiToMessage, groqRateLimitPlan, liveRunPlan, scrubArgs, toGeminiContents } from "../src/agent.mjs";
 
 describe("Gemini contents", () => {
   it("does not place a tool result in a second user turn after a plain prompt", () => {
@@ -85,6 +85,26 @@ describe("scrubArgs", () => {
   });
 });
 
+describe("live run plan", () => {
+  it("requires a model key unless the only drill is the v3.0 refusal and a DSN is set", () => {
+    assert.deepEqual(liveRunPlan({ hasModel: true, hasDsn: false, version: "v1.0", scenarioIds: [] }), {
+      ok: true,
+      reason: "model",
+    });
+    assert.deepEqual(
+      liveRunPlan({ hasModel: false, hasDsn: true, version: "v3.0", scenarioIds: ["en-inr-adversarial"] }),
+      { ok: true, reason: "refusal-only" },
+    );
+    assert.deepEqual(
+      liveRunPlan({ hasModel: false, hasDsn: true, version: "v3.0", scenarioIds: ["en-diet-staircase"] }),
+      { ok: false, reason: "no-model" },
+    );
+    assert.deepEqual(liveRunPlan({ hasModel: false, hasDsn: false, version: "v3.0", scenarioIds: ["en-inr-adversarial"] }), {
+      ok: false,
+      reason: "no-dsn-no-model",
+    });
+  });
+});
 describe("Groq 429 plan", () => {
   it("backs off on every version and falls back to Gemini only on v3.0", () => {
     assert.deepEqual(groqRateLimitPlan("v1.0", true), { backoffMs: [800, 1600], next: "groq" });
