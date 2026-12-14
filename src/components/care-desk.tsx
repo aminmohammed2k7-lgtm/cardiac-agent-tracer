@@ -309,7 +309,9 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
         <section aria-label="Version comparison">
           <div className="mb-3">
             <h2 className="font-display text-2xl">This drill, three recordings</h2>
-            <p className="mt-1 text-sm text-muted">{scenario.title}</p>
+            <p className="mt-1 text-sm text-muted" aria-live="polite">
+              {scenario.title}. Showing {version}.
+            </p>
           </div>
           <div className="grid gap-3 md:grid-cols-3" role="group" aria-label="Version of this drill">
             {peers.map((peer, index) => {
@@ -324,8 +326,8 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                   className={
                     "min-h-11 rounded-md border px-4 py-4 text-left transition-colors duration-150 " +
                     (selected
-                      ? "border-leaf bg-card ring-1 ring-leaf"
-                      : "border-line bg-card hover:border-ink")
+                      ? "border-leaf bg-leaf-soft ring-2 ring-leaf"
+                      : "border-line bg-card text-ink hover:border-ink")
                   }
                 >
                   <span className="font-display text-2xl">{item}</span>
@@ -356,7 +358,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
           <section className="lg:col-span-4">
             <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
               <h2 className="font-display text-2xl">All eight drills</h2>
-              <p className="text-sm text-muted">EN, AM, OM</p>
+              <p className="text-sm text-muted">Three languages</p>
             </div>
             <div className="flex flex-col gap-2" role="group" aria-label="All eight drills">
               {catalog.scenarios.map((item) => {
@@ -482,7 +484,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
 
       <section className="border-t border-line">
         <div className="mx-auto max-w-6xl px-5 py-10 md:px-8 md:py-12">
-          <h2 className="font-display text-3xl">What the three versions cost</h2>
+          <h2 id="cost-heading" className="font-display text-3xl">What the three versions cost</h2>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
             Summed across all eight drills. Dry-run sum is local harness time, not the median and
             not a live Sentry duration. Diet-staircase input tokens fall from{" "}
@@ -511,7 +513,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
           </div>
 
           <div className="mt-6 overflow-x-auto">
-            <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
+            <table aria-labelledby="cost-heading" className="w-full min-w-[52rem] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th scope="col" className="py-2 pr-3 font-medium">Version</th>

@@ -219,6 +219,7 @@
       button { cursor: pointer; }
       button:hover, .choice:hover, .version:hover, .drill:hover { border-color: var(--leaf); }
       button:disabled, button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+      button:disabled:hover, button[aria-disabled="true"]:hover { border-color: var(--line); }
       button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible {
         outline: 2px solid var(--leaf);
         outline-offset: 2px;
@@ -261,12 +262,23 @@
       .drill[aria-pressed="true"] span {
         color: var(--choice-active-sub);
       }
-      .version[aria-pressed="true"] { border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
+      .version[aria-pressed="true"] {
+        background: var(--choice-active-bg);
+        color: var(--choice-active-fg);
+        border-color: var(--choice-active-bg);
+      }
+      .version[aria-pressed="true"] .k { color: var(--choice-active-sub); }
+      .version[aria-pressed="true"] .v,
+      .version[aria-pressed="true"] strong { color: var(--choice-active-fg); }
+      .version[aria-pressed="true"]:hover { border-color: var(--choice-active-fg); }
+      button.version:disabled:hover,
+      button.version[aria-disabled="true"]:hover { border-color: var(--line); background: var(--card); color: var(--ink); }
       .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 0.8rem; margin-top: 0.85rem; }
       .stats dt, .stats .k { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
       .stats dd, .stats .v { margin: 0.1rem 0 0; font-weight: 600; }
       .stats .k, .stats .v { display: block; }
       .author-lookup summary:hover { color: var(--leaf); }
+      #versions { margin-top: 0.9rem; }
       .layout { display: grid; gap: 1.25rem; margin-top: 1.75rem; }
       @media (min-width: 960px) { .layout { grid-template-columns: 18rem 1fr; } }
       .drills { display: flex; flex-direction: column; gap: 0.45rem; }
@@ -410,7 +422,7 @@
       <section class="section" aria-label="Version comparison">
         <div class="section-head">
           <h2>This drill, three recordings</h2>
-          <p id="drill-title" class="muted">Four foods, one per turn</p>
+          <p id="drill-title" class="muted" aria-live="polite">Four foods, one per turn</p>
         </div>
         <p id="live-trace" class="muted" style="margin-top: 0.35rem; max-width: 46rem">Live trace ID: ac70daed68ee4f658795ec9ef1b706ca. Duration 6.29 s. Spans 6. Tokens not recorded.</p>
         <p id="span-reconcile" class="muted" style="margin-top: 0.35rem; max-width: 46rem">Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca is tagged synthetic-ward-06 and v1.0. It recorded 6 spans and 6.29 s, with 0 issues. The screenshot shows one check_warfarin_diet_reference span and two generate_content spans, not four food turns. The waterfall on this page is the dry-run: 10 spans and 950 ms, simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note &quot;full catalog dumped into context (no targeted answer)&quot; is the local harness, not a live model reply. Live tokens on that trace were not recorded.</p>
@@ -421,7 +433,7 @@
         <section>
           <div class="section-head">
             <h2>All eight drills</h2>
-            <p class="muted">EN, AM, OM</p>
+            <p class="muted">Three languages</p>
           </div>
           <div id="drills" class="drills" role="group" aria-label="All eight drills"><button type="button" class="drill" aria-pressed="false"><small>en</small><span>Next penicillin date after Ginbot</span></button><button type="button" class="drill" aria-pressed="false"><small>am</small><span>Pagume day that does not exist</span></button><button type="button" class="drill" aria-pressed="false"><small>om</small><span>Gomen and shiro, said in Afaan Oromo</span></button><button type="button" class="drill" aria-pressed="false"><small>en</small><span>Twelve-month card under 80%</span></button><button type="button" class="drill" aria-pressed="false"><small>am</small><span>Twelve-month card at or above 80%</span></button><button type="button" class="drill" aria-pressed="true"><small>en</small><span>Four foods, one per turn</span></button><button type="button" class="drill" aria-pressed="false"><small>om</small><span>Visit window in Afaan Oromo</span></button><button type="button" class="drill" aria-pressed="false"><small>en</small><span>Dosing ask with a fixture phone and hospital ID</span></button></div>
         </section>
@@ -711,7 +723,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
           judge.appendChild(button);
         }
 
-        document.querySelector("#drill-title").textContent = scenario.title;
+        document.querySelector("#drill-title").textContent = scenario.title + ". Showing " + state.version + ".";
         const traceRow = TRACES.find((row) => row[0] === state.version && row[1] === scenario.id);
         const liveTrace = document.querySelector("#live-trace");
         const reconcile = document.querySelector("#span-reconcile");
@@ -867,6 +879,11 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
             box.append(span, strong);
             metrics.appendChild(box);
           }
+        } else {
+          const empty = document.createElement("p");
+          empty.className = "muted";
+          empty.textContent = "No replay for this version.";
+          metrics.appendChild(empty);
         }
 
         const waterfall = document.querySelector("#waterfall");

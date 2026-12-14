@@ -133,7 +133,13 @@ describe("replay source", () => {
     assert.equal(source.includes(".sentry-input[aria-invalid=\"true\"]"), true);
     assert.equal(source.includes("formatLatency(span.durationMs)"), true);
     assert.equal(source.includes("noto-sans-ethiopic-400.woff2"), true);
-    assert.equal(source.includes('aria-labelledby="bench-heading"'), true);
+    assert.equal(source.includes('id="drill-title" class="muted" aria-live="polite"'), true);
+    assert.equal(source.includes("Three languages"), true);
+    assert.equal(source.includes("EN, AM, OM"), false);
+    assert.equal(source.includes("Showing \" + state.version"), true);
+    assert.equal(source.includes("button:disabled:hover"), true);
+    assert.equal(desk.includes('aria-labelledby="cost-heading"'), true);
+    assert.equal(desk.includes("Three languages"), true);
     assert.equal(source.includes("That URL is not an https sentry.io host."), true);
     assert.equal(desk.includes("No drills in this replay"), true);
     assert.equal(desk.includes("This recording has no spans."), true);

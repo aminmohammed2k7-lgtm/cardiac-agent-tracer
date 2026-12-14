@@ -219,6 +219,7 @@
       button { cursor: pointer; }
       button:hover, .choice:hover, .version:hover, .drill:hover { border-color: var(--leaf); }
       button:disabled, button[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+      button:disabled:hover, button[aria-disabled="true"]:hover { border-color: var(--line); }
       button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible {
         outline: 2px solid var(--leaf);
         outline-offset: 2px;
@@ -261,12 +262,23 @@
       .drill[aria-pressed="true"] span {
         color: var(--choice-active-sub);
       }
-      .version[aria-pressed="true"] { border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
+      .version[aria-pressed="true"] {
+        background: var(--choice-active-bg);
+        color: var(--choice-active-fg);
+        border-color: var(--choice-active-bg);
+      }
+      .version[aria-pressed="true"] .k { color: var(--choice-active-sub); }
+      .version[aria-pressed="true"] .v,
+      .version[aria-pressed="true"] strong { color: var(--choice-active-fg); }
+      .version[aria-pressed="true"]:hover { border-color: var(--choice-active-fg); }
+      button.version:disabled:hover,
+      button.version[aria-disabled="true"]:hover { border-color: var(--line); background: var(--card); color: var(--ink); }
       .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 0.8rem; margin-top: 0.85rem; }
       .stats dt, .stats .k { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
       .stats dd, .stats .v { margin: 0.1rem 0 0; font-weight: 600; }
       .stats .k, .stats .v { display: block; }
       .author-lookup summary:hover { color: var(--leaf); }
+      #versions { margin-top: 0.9rem; }
       .layout { display: grid; gap: 1.25rem; margin-top: 1.75rem; }
       @media (min-width: 960px) { .layout { grid-template-columns: 18rem 1fr; } }
       .drills { display: flex; flex-direction: column; gap: 0.45rem; }
@@ -410,7 +422,7 @@
       <section class="section" aria-label="Version comparison">
         <div class="section-head">
           <h2>This drill, three recordings</h2>
-          <p id="drill-title" class="muted">__DRILL_TITLE__</p>
+          <p id="drill-title" class="muted" aria-live="polite">__DRILL_TITLE__</p>
         </div>
         <p id="live-trace" class="muted" style="margin-top: 0.35rem; max-width: 46rem">__DRILL_LIVE__</p>
         <p id="span-reconcile" class="muted" style="margin-top: 0.35rem; max-width: 46rem">__SPAN_RECONCILE__</p>
@@ -421,7 +433,7 @@
         <section>
           <div class="section-head">
             <h2>All eight drills</h2>
-            <p class="muted">EN, AM, OM</p>
+            <p class="muted">Three languages</p>
           </div>
           <div id="drills" class="drills" role="group" aria-label="All eight drills">__DRILL_BUTTONS__</div>
         </section>
@@ -701,7 +713,7 @@
           judge.appendChild(button);
         }
 
-        document.querySelector("#drill-title").textContent = scenario.title;
+        document.querySelector("#drill-title").textContent = scenario.title + ". Showing " + state.version + ".";
         const traceRow = TRACES.find((row) => row[0] === state.version && row[1] === scenario.id);
         const liveTrace = document.querySelector("#live-trace");
         const reconcile = document.querySelector("#span-reconcile");
@@ -857,6 +869,11 @@
             box.append(span, strong);
             metrics.appendChild(box);
           }
+        } else {
+          const empty = document.createElement("p");
+          empty.className = "muted";
+          empty.textContent = "No replay for this version.";
+          metrics.appendChild(empty);
         }
 
         const waterfall = document.querySelector("#waterfall");
