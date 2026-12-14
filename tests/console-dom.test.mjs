@@ -137,5 +137,12 @@ describe("replay source", () => {
     assert.equal(source.includes("That URL is not an https sentry.io host."), true);
     assert.equal(desk.includes("No drills in this replay"), true);
     assert.equal(desk.includes("This recording has no spans."), true);
+    const headStart = source.indexOf("<h2>This drill, three recordings</h2>");
+    const head = source.slice(headStart, source.indexOf("</div>", headStart));
+    assert.equal(head.includes('id="span-reconcile"'), false);
+    assert.equal(source.includes('id="span-reconcile"'), true);
+    assert.equal(source.includes("formatLatency(peer.latencyMs)"), true);
+    assert.equal(source.includes("button.appendChild(dl)"), false);
+    assert.equal(source.includes('loading="lazy"'), true);
   });
 });

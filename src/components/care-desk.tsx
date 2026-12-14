@@ -330,7 +330,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                 >
                   <span className="font-display text-2xl">{item}</span>
                   {peer ? (
-                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                    <span className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
                       <Stat label="Spans" value={String(peer.spans.length)} />
                       <Stat label="Dry-run latency" value={formatMs(peer.latencyMs)} />
                       <Stat
@@ -342,9 +342,9 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                         }
                       />
                       <Stat label="Pre-LLM guard" value={guardLabel(peer)} />
-                    </dl>
+                    </span>
                   ) : (
-                    <p className="mt-3 text-sm text-muted">No recording</p>
+                    <span className="mt-3 block text-sm text-muted">No recording</span>
                   )}
                 </button>
               );
@@ -462,12 +462,12 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
                   </pre>
                 </article>
 
-                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <Metric label="Dry-run latency" value={formatMs(run.latencyMs)} />
                   <Metric label="Model calls" value={String(run.modelCalls)} />
                   <Metric label="Tool calls" value={`${run.toolCalls}, ${run.toolErrors} err`} />
                   <Metric label="Input tokens" value={formatInt(run.inputTokens)} />
-                </dl>
+                </div>
 
                 <Waterfall spans={run.spans} totalMs={run.latencyMs} />
               </>
@@ -567,18 +567,18 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-xs tracking-wide text-muted uppercase">{label}</dt>
-      <dd className="mt-0.5 font-medium">{value}</dd>
-    </div>
+    <span className="min-w-0">
+      <span className="block text-xs tracking-wide text-muted uppercase">{label}</span>
+      <span className="mt-0.5 block font-medium">{value}</span>
+    </span>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-line bg-card px-3 py-3">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-1 text-lg font-medium">{value}</dd>
+      <span className="block text-sm text-muted">{label}</span>
+      <span className="mt-1 block text-lg font-medium">{value}</span>
     </div>
   );
 }

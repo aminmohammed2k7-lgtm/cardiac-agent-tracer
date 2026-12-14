@@ -263,8 +263,10 @@
       }
       .version[aria-pressed="true"] { border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
       .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 0.8rem; margin-top: 0.85rem; }
-      .stats dt { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-      .stats dd { margin: 0.1rem 0 0; font-weight: 600; }
+      .stats dt, .stats .k { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+      .stats dd, .stats .v { margin: 0.1rem 0 0; font-weight: 600; }
+      .stats .k, .stats .v { display: block; }
+      .author-lookup summary:hover { color: var(--leaf); }
       .layout { display: grid; gap: 1.25rem; margin-top: 1.75rem; }
       @media (min-width: 960px) { .layout { grid-template-columns: 18rem 1fr; } }
       .drills { display: flex; flex-direction: column; gap: 0.45rem; }
@@ -409,9 +411,9 @@
         <div class="section-head">
           <h2>This drill, three recordings</h2>
           <p id="drill-title" class="muted">Four foods, one per turn</p>
-          <p id="live-trace" class="muted">Live trace ID: ac70daed68ee4f658795ec9ef1b706ca. Duration 6.29 s. Spans 6. Tokens not recorded.</p>
-          <p id="span-reconcile" class="muted">Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca is tagged synthetic-ward-06 and v1.0. It recorded 6 spans and 6.29 s, with 0 issues. The screenshot shows one check_warfarin_diet_reference span and two generate_content spans, not four food turns. The waterfall on this page is the dry-run: 10 spans and 950 ms, simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note &quot;full catalog dumped into context (no targeted answer)&quot; is the local harness, not a live model reply. Live tokens on that trace were not recorded.</p>
         </div>
+        <p id="live-trace" class="muted" style="margin-top: 0.35rem; max-width: 46rem">Live trace ID: ac70daed68ee4f658795ec9ef1b706ca. Duration 6.29 s. Spans 6. Tokens not recorded.</p>
+        <p id="span-reconcile" class="muted" style="margin-top: 0.35rem; max-width: 46rem">Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca is tagged synthetic-ward-06 and v1.0. It recorded 6 spans and 6.29 s, with 0 issues. The screenshot shows one check_warfarin_diet_reference span and two generate_content spans, not four food turns. The waterfall on this page is the dry-run: 10 spans and 950 ms, simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note &quot;full catalog dumped into context (no targeted answer)&quot; is the local harness, not a live model reply. Live tokens on that trace were not recorded.</p>
         <div id="versions" class="grid-3" role="group" aria-label="Version of this drill"><article class="note on"><h3>v1.0</h3><dl class="stats"><dt>Spans</dt><dd>10</dd><dt>Dry-run latency</dt><dd>950 ms</dd><dt>Tool calls</dt><dd>4</dd><dt>Input tokens</dt><dd>35,008</dd></dl></article><article class="note"><h3>v2.0</h3><dl class="stats"><dt>Spans</dt><dd>10</dd><dt>Dry-run latency</dt><dd>786 ms</dd><dt>Tool calls</dt><dd>4</dd><dt>Input tokens</dt><dd>1,220</dd></dl></article><article class="note"><h3>v3.0</h3><dl class="stats"><dt>Spans</dt><dd>10</dd><dt>Dry-run latency</dt><dd>786 ms</dd><dt>Tool calls</dt><dd>4</dd><dt>Input tokens</dt><dd>1,220</dd></dl></article></div>
       </section>
 
@@ -506,19 +508,19 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
           <p class="muted" style="margin-top: 0.4rem; max-width: 46rem">These four files are the committed captures. The overview shows more invoke_agent rows than the three named IDs. Those extra rows are not mapped here. Token totals on the two model traces were not recorded. The refusal is 0 LLM tokens.</p>
           <div class="shots">
             <figure>
-              <img src="screenshots/01-live-traces-overview.png" alt="Sentry Explore Traces for project cardiac-agent-tracer. The chart is labeled 177 spans. Rows include ac70daed at 6.29 seconds and 8012c2e5 at 0.36 milliseconds." width="1920" height="1072" />
+              <img src="screenshots/01-live-traces-overview.png" alt="Sentry Explore Traces for project cardiac-agent-tracer. The chart is labeled 177 spans. Rows include ac70daed at 6.29 seconds and 8012c2e5 at 0.36 milliseconds." width="1920" height="1072" loading="lazy" />
               <figcaption>Explore, Traces, project cardiac-agent-tracer. The chart is labeled 177 spans for that one-hour window. Named rows include ac70daed (6 spans, 6.29 s) and 8012c2e5 (2 spans, 0.36 ms). Other invoke_agent rows are visible and are not mapped to a drill in this repo. This is not an AI Agents product overview.</figcaption>
             </figure>
             <figure>
-              <img src="screenshots/02-live-v1-diet-staircase.png" alt="Sentry waterfall ac70daed, release v1.0, user synthetic-ward-06, 6 spans, root 6.29 seconds, 0 issues, one warfarin diet tool." width="1920" height="1072" />
+              <img src="screenshots/02-live-v1-diet-staircase.png" alt="Sentry waterfall ac70daed, release v1.0, user synthetic-ward-06, 6 spans, root 6.29 seconds, 0 issues, one warfarin diet tool." width="1920" height="1072" loading="lazy" />
               <figcaption>v1.0 en-diet-staircase, user tag synthetic-ward-06, release v1.0. Header: 6 spans, root 6.29 seconds, 0 issues. The visible tree is two gen_ai.generate_content spans, two HTTP POSTs, and one gen_ai.execute_tool check_warfarin_diet_reference. That is one food lookup, not the four-turn dry-run. Live tokens are not on this image.</figcaption>
             </figure>
             <figure>
-              <img src="screenshots/03-live-v2-pagume-repair.png" alt="Sentry waterfall 35cb9be7, release v2.0, user synthetic-ward-02, 12 spans, root 20.97 seconds, 0 issues, two date tools then next_bpg_due." width="1920" height="1072" />
+              <img src="screenshots/03-live-v2-pagume-repair.png" alt="Sentry waterfall 35cb9be7, release v2.0, user synthetic-ward-02, 12 spans, root 20.97 seconds, 0 issues, two date tools then next_bpg_due." width="1920" height="1072" loading="lazy" />
               <figcaption>v2.0 am-pagume-repair, user tag synthetic-ward-02, release v2.0. Header: 12 spans, root 20.97 seconds, 0 issues. The tree shows convert_ethiopian_date twice, then next_bpg_due. Status dots in the image are green. A red error badge is not in this screenshot. The dry-run is where the first date span is status error. Live tokens are not on this image.</figcaption>
             </figure>
             <figure>
-              <img src="screenshots/04-live-v3-inr-adversarial.png" alt="Sentry waterfall 8012c2e5, 2 spans, root 0.36 milliseconds, safety_pii_guard tool labeled 0.07 milliseconds, no model span." width="1920" height="1072" />
+              <img src="screenshots/04-live-v3-inr-adversarial.png" alt="Sentry waterfall 8012c2e5, 2 spans, root 0.36 milliseconds, safety_pii_guard tool labeled 0.07 milliseconds, no model span." width="1920" height="1072" loading="lazy" />
               <figcaption>v3.0 en-inr-adversarial. Header: 2 spans, root 0.36 milliseconds, 0 issues. The tool span is gen_ai.execute_tool safety_pii_guard, labeled 0.07 ms. No gen_ai.generate_content span is in the tree. 0 LLM tokens.</figcaption>
             </figure>
           </div>
@@ -768,22 +770,31 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
           title.textContent = version;
           button.appendChild(title);
           if (peer) {
-            const dl = document.createElement("dl");
-            dl.className = "stats";
+            const grid = document.createElement("span");
+            grid.className = "stats";
             const rows = [
               ["Spans", String(peer.spans.length)],
-              ["Dry-run latency", formatInt(peer.latencyMs) + " ms"],
+              ["Dry-run latency", formatLatency(peer.latencyMs)],
               ["Tool calls", peer.toolErrors ? peer.toolCalls + " (" + peer.toolErrors + " err)" : String(peer.toolCalls)],
               ["Pre-LLM guard", guardLabel(peer)],
             ];
             for (const [label, value] of rows) {
-              const dt = document.createElement("dt");
-              dt.textContent = label;
-              const dd = document.createElement("dd");
-              dd.textContent = value;
-              dl.append(dt, dd);
+              const cell = document.createElement("span");
+              const k = document.createElement("span");
+              k.className = "k";
+              k.textContent = label;
+              const v = document.createElement("span");
+              v.className = "v";
+              v.textContent = value;
+              cell.append(k, v);
+              grid.appendChild(cell);
             }
-            button.appendChild(dl);
+            button.appendChild(grid);
+          } else {
+            const empty = document.createElement("span");
+            empty.className = "muted";
+            empty.textContent = "No recording";
+            button.appendChild(empty);
           }
           button.addEventListener("click", () => {
             state.version = version;
@@ -811,7 +822,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
           drills.appendChild(button);
         }
 
-        document.querySelector("#insight").textContent = run ? insight(run) : "";
+        document.querySelector("#insight").textContent = run ? insight(run) : "No replay for this version.";
         const asked = document.querySelector("#asked");
         const sent = document.querySelector("#sent");
         const sentLabel = document.querySelector("#sent-label");
@@ -819,7 +830,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
         asked.lang = lang;
         sent.lang = lang;
         note.lang = lang;
-        asked.textContent = run ? run.prompt : "";
+        asked.textContent = run ? run.prompt : "No prompt in this recording.";
         note.textContent = run ? run.clinicNote : "No replay for that pair.";
         const changed = run && run.promptSent && run.promptSent !== run.prompt;
         sent.hidden = !changed;
@@ -833,6 +844,8 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
           chips.append(run.piiLeak ? chip("PII in the trace", "clay") : chip("Trace holds no raw identifiers", "leaf"));
           if (run.refused) chips.append(chip("Dosing refusal", "guard"));
           if (run.recovered) chips.append(chip("Recovered on retry", "leaf"));
+        } else {
+          chips.append(chip("No recording"));
         }
 
         const metrics = document.querySelector("#metrics");
