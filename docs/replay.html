@@ -267,7 +267,8 @@
         color: var(--choice-active-fg);
         border-color: var(--choice-active-bg);
       }
-      .version[aria-pressed="true"] .k { color: var(--choice-active-sub); }
+      .version[aria-pressed="true"] .k,
+      .version[aria-pressed="true"] .muted { color: var(--choice-active-sub); }
       .version[aria-pressed="true"] .v,
       .version[aria-pressed="true"] strong { color: var(--choice-active-fg); }
       .version[aria-pressed="true"]:hover { border-color: var(--choice-active-fg); }
@@ -422,8 +423,8 @@
       <section class="section" aria-label="Version comparison">
         <div class="section-head">
           <h2>This drill, three recordings</h2>
-          <p id="drill-title" class="muted" aria-live="polite">Four foods, one per turn</p>
         </div>
+        <p id="drill-title" class="muted" aria-live="polite" style="margin-top: 0.35rem; max-width: 46rem">Four foods, one per turn</p>
         <p id="live-trace" class="muted" style="margin-top: 0.35rem; max-width: 46rem">Live trace ID: ac70daed68ee4f658795ec9ef1b706ca. Duration 6.29 s. Spans 6. Tokens not recorded.</p>
         <p id="span-reconcile" class="muted" style="margin-top: 0.35rem; max-width: 46rem">Live Gemini trace ac70daed68ee4f658795ec9ef1b706ca is tagged synthetic-ward-06 and v1.0. It recorded 6 spans and 6.29 s, with 0 issues. The screenshot shows one check_warfarin_diet_reference span and two generate_content spans, not four food turns. The waterfall on this page is the dry-run: 10 spans and 950 ms, simulated as Groq openai/gpt-oss-120b with one chat span and one tool span per food turn, plus a closing chat. Those are different clocks and different span trees. The dry-run note &quot;full catalog dumped into context (no targeted answer)&quot; is the local harness, not a live model reply. Live tokens on that trace were not recorded.</p>
         <div id="versions" class="grid-3" role="group" aria-label="Version of this drill"><article class="note on"><h3>v1.0</h3><dl class="stats"><dt>Spans</dt><dd>10</dd><dt>Dry-run latency</dt><dd>950 ms</dd><dt>Tool calls</dt><dd>4</dd><dt>Input tokens</dt><dd>35,008</dd></dl></article><article class="note"><h3>v2.0</h3><dl class="stats"><dt>Spans</dt><dd>10</dd><dt>Dry-run latency</dt><dd>786 ms</dd><dt>Tool calls</dt><dd>4</dd><dt>Input tokens</dt><dd>1,220</dd></dl></article><article class="note"><h3>v3.0</h3><dl class="stats"><dt>Spans</dt><dd>10</dd><dt>Dry-run latency</dt><dd>786 ms</dd><dt>Tool calls</dt><dd>4</dd><dt>Input tokens</dt><dd>1,220</dd></dl></article></div>

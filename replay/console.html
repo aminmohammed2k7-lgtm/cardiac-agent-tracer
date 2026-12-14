@@ -267,7 +267,8 @@
         color: var(--choice-active-fg);
         border-color: var(--choice-active-bg);
       }
-      .version[aria-pressed="true"] .k { color: var(--choice-active-sub); }
+      .version[aria-pressed="true"] .k,
+      .version[aria-pressed="true"] .muted { color: var(--choice-active-sub); }
       .version[aria-pressed="true"] .v,
       .version[aria-pressed="true"] strong { color: var(--choice-active-fg); }
       .version[aria-pressed="true"]:hover { border-color: var(--choice-active-fg); }
@@ -422,8 +423,8 @@
       <section class="section" aria-label="Version comparison">
         <div class="section-head">
           <h2>This drill, three recordings</h2>
-          <p id="drill-title" class="muted" aria-live="polite">__DRILL_TITLE__</p>
         </div>
+        <p id="drill-title" class="muted" aria-live="polite" style="margin-top: 0.35rem; max-width: 46rem">__DRILL_TITLE__</p>
         <p id="live-trace" class="muted" style="margin-top: 0.35rem; max-width: 46rem">__DRILL_LIVE__</p>
         <p id="span-reconcile" class="muted" style="margin-top: 0.35rem; max-width: 46rem">__SPAN_RECONCILE__</p>
         <div id="versions" class="grid-3" role="group" aria-label="Version of this drill">__VERSION_CARDS__</div>

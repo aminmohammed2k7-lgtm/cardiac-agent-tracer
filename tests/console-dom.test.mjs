@@ -134,6 +134,10 @@ describe("replay source", () => {
     assert.equal(source.includes("formatLatency(span.durationMs)"), true);
     assert.equal(source.includes("noto-sans-ethiopic-400.woff2"), true);
     assert.equal(source.includes('id="drill-title" class="muted" aria-live="polite"'), true);
+    const titleAt = source.indexOf('id="drill-title"');
+    const headClose = source.lastIndexOf("</div>", titleAt);
+    assert.equal(headClose > source.indexOf("<h2>This drill, three recordings</h2>"), true);
+    assert.equal(source.slice(source.indexOf("<h2>This drill, three recordings</h2>"), headClose).includes("drill-title"), false);
     assert.equal(source.includes("Three languages"), true);
     assert.equal(source.includes("EN, AM, OM"), false);
     assert.equal(source.includes("Showing \" + state.version"), true);
