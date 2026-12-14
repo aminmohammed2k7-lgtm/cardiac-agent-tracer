@@ -143,7 +143,10 @@ describe("replay source", () => {
     assert.equal(source.includes("Showing \" + state.version"), true);
     assert.equal(source.includes("button:disabled:hover"), true);
     assert.equal(desk.includes('aria-labelledby="cost-heading"'), true);
-    assert.equal(desk.includes("Three languages"), true);
+    assert.equal(source.includes('err.textContent = "error"'), true);
+    assert.equal(source.includes("bar.is-error"), true);
+    assert.equal(desk.includes("ring-2 ring-clay"), true);
+    assert.equal(desk.includes('>error</span>'), true);
     assert.equal(source.includes("That URL is not an https sentry.io host."), true);
     assert.equal(desk.includes("No drills in this replay"), true);
     assert.equal(desk.includes("This recording has no spans."), true);

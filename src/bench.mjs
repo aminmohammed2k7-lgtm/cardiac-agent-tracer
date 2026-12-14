@@ -384,7 +384,7 @@ function waterfallStatic(run) {
     .map((span) => {
       const tool = span.attributes?.["gen_ai.tool.name"] || span.tool || "";
       const label = tool ? `gen_ai.execute_tool · ${tool}` : span.op;
-      return `<p><strong>${escapeHtml(label)}</strong> ${escapeHtml(span.name)} ${escapeHtml(formatMs(span.durationMs))}${span.status === "error" ? ", error" : ""}</p>`;
+      return `<p><strong>${escapeHtml(label)}</strong> ${escapeHtml(span.name)} ${escapeHtml(formatMs(span.durationMs))}${span.status === "error" ? ' <span class="badge clay">error</span>' : ""}</p>`;
     })
     .join("");
 }

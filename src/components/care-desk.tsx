@@ -617,10 +617,10 @@ function Waterfall({ spans, totalMs }: { spans: Span[]; totalMs: number }) {
                   <span className={`rounded-md px-2 py-0.5 text-xs ${meta.chip}`}>
                     {meta.label}
                   </span>
-                  <span className="text-sm font-medium">
-                    {span.name}
-                    {span.status === "error" ? <span className="text-clay">, error</span> : null}
-                  </span>
+                  <span className="text-sm font-medium">{span.name}</span>
+                  {span.status === "error" ? (
+                    <span className="rounded-sm bg-clay px-1.5 py-0.5 text-xs font-medium text-white">error</span>
+                  ) : null}
                 </div>
                 <span className="text-sm text-muted tabular-nums">
                   {formatMs(span.durationMs)}
@@ -628,7 +628,7 @@ function Waterfall({ spans, totalMs }: { spans: Span[]; totalMs: number }) {
               </div>
               <div className="relative mt-2 h-2.5 rounded-sm bg-paper-deep">
                 <div
-                  className={`absolute top-0 h-2.5 rounded-sm ${meta.bar}`}
+                  className={`absolute top-0 h-2.5 rounded-sm ${meta.bar}${span.status === "error" ? " ring-2 ring-clay" : ""}`}
                   style={{
                     left: `${left}%`,
                     width: `${width}%`,

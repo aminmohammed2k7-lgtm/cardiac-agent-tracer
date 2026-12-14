@@ -316,7 +316,7 @@
       .span-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; align-items: center; }
       .span-name { font-size: 0.92rem; font-weight: 600; }
       .track { position: relative; height: 0.62rem; margin-top: 0.4rem; background: var(--deep); border-radius: 0.15rem; }
-      .bar { position: absolute; top: 0; height: 0.62rem; border-radius: 0.15rem; min-width: 6px; }
+      .bar.is-error { outline: 2px solid var(--clay); outline-offset: 1px; }
       .navy { background: var(--navy); }
       .chat { background: var(--chat); }
       .date { background: var(--date); }
@@ -913,8 +913,14 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
             badge.textContent = meta.label;
             const name = document.createElement("span");
             name.className = "span-name";
-            name.textContent = span.name + (span.status === "error" ? ", error" : "");
+            name.textContent = span.name;
             left.append(badge, document.createTextNode(" "), name);
+            if (span.status === "error") {
+              const err = document.createElement("span");
+              err.className = "badge clay";
+              err.textContent = "error";
+              left.append(document.createTextNode(" "), err);
+            }
             const ms = document.createElement("span");
             ms.className = "muted";
             ms.textContent = formatLatency(span.durationMs);
@@ -922,7 +928,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
             const track = document.createElement("div");
             track.className = "track";
             const bar = document.createElement("div");
-            bar.className = "bar " + meta.tone;
+            bar.className = "bar " + meta.tone + (span.status === "error" ? " is-error" : "");
             const start = ((span.startMs || 0) / total) * 100;
             const width = (span.durationMs / total) * 100;
             bar.style.left = start + "%";
