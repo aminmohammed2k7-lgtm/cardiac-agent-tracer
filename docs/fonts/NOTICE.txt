@@ -1,0 +1,4 @@
+Noto Sans Ethiopic, weight 400, Ethiopic subset.
+Copyright 2022 The Noto Project Authors.
+SIL Open Font License 1.1: https://openfontlicense.org
+Source file: https://fonts.google.com/noto/specimen/Noto+Sans+Ethiopic

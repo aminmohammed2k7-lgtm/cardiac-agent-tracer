@@ -207,21 +207,30 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
   const [scenarioId, setScenarioId] = useState("am-pagume-repair");
 
   const scenario = catalog.scenarios.find((item) => item.id === scenarioId) ?? catalog.scenarios[0];
-  const run = catalog.runs.find(
-    (item) => item.version === version && item.scenarioId === scenario.id,
-  );
+  const run = scenario
+    ? catalog.runs.find((item) => item.version === version && item.scenarioId === scenario.id)
+    : undefined;
   const maxTokens = Math.max(...VERSIONS.map((item) => catalog.summary[item]?.inputTokens ?? 0), 1);
 
   const peers = useMemo(
     () =>
       VERSIONS.map((item) =>
-        catalog.runs.find((entry) => entry.version === item && entry.scenarioId === scenario.id),
+        catalog.runs.find((entry) => entry.version === item && entry.scenarioId === scenario?.id),
       ),
-    [catalog.runs, scenario.id],
+    [catalog.runs, scenario],
   );
 
   const versionNote = useMemo(() => (run ? insight(run) : ""), [run]);
-  const noteLang = textLang(scenario.language);
+  const noteLang = scenario ? textLang(scenario.language) : "en";
+
+  if (!scenario) {
+    return (
+      <main className="min-h-screen bg-paper px-6 py-16 text-ink">
+        <h1 className="font-display text-3xl">No drills in this replay</h1>
+        <p className="mt-3 max-w-xl text-muted">The catalog was empty. Nothing was sent.</p>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-paper text-ink">
@@ -262,7 +271,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
 
       <div id="desk" className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-8 md:px-8 md:py-10">
         <section aria-label="Judge drills">
-          <div className="mb-3 flex items-end justify-between gap-3">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <h2 className="font-display text-2xl">Open a drill</h2>
             <p className="text-sm text-muted">Three flagship drills</p>
           </div>
@@ -345,7 +354,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
 
         <div className="grid gap-6 lg:grid-cols-12">
           <section className="lg:col-span-4">
-            <div className="mb-3 flex items-end justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
               <h2 className="font-display text-2xl">All eight drills</h2>
               <p className="text-sm text-muted">EN, AM, OM</p>
             </div>
@@ -485,6 +494,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
           <div className="mt-6 flex flex-col gap-3">
             {VERSIONS.map((item) => {
               const row = catalog.summary[item];
+              if (!row) return null;
               const width = Math.max(6, Math.round((row.inputTokens / maxTokens) * 100));
               return (
                 <div key={item} className="grid items-center gap-2 sm:grid-cols-12">
@@ -519,6 +529,7 @@ export function CareDesk({ catalog }: { catalog: CareCatalog }) {
               <tbody>
                 {VERSIONS.map((item) => {
                   const row = catalog.summary[item];
+                  if (!row) return null;
                   return (
                     <tr key={item} className="border-b border-line">
                       <td className="py-3 pr-3 font-medium">{item}</td>
@@ -588,6 +599,9 @@ function Waterfall({ spans, totalMs }: { spans: Span[]; totalMs: number }) {
           </li>
         ))}
       </ul>
+      {spans.length === 0 ? (
+        <p className="mt-4 text-sm text-muted">This recording has no spans.</p>
+      ) : (
       <ol className="mt-5 flex flex-col gap-4">
         {spans.map((span, index) => {
           const meta = spanMeta(span);
@@ -624,6 +638,7 @@ function Waterfall({ spans, totalMs }: { spans: Span[]; totalMs: number }) {
           );
         })}
       </ol>
+      )}
     </div>
   );
 }

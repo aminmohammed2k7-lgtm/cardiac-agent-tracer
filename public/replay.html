@@ -161,6 +161,9 @@
         border-color: var(--choice-active-bg);
       }
       article.on { background: var(--leaf-soft); }
+      #theme,
+      .theme,
+      .sentry-input {
         min-height: 2.75rem;
         border: 1px solid var(--line);
         background: var(--card);
@@ -168,6 +171,7 @@
         border-radius: 0.4rem;
         padding: 0.4rem 0.75rem;
       }
+      .sentry-input[aria-invalid="true"] { border-color: var(--clay); }
       .sentry-input { flex: 1; min-width: 12rem; }
       .grid-2 { display: grid; gap: 0.75rem; }
       @media (min-width: 800px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
@@ -179,8 +183,18 @@
         background: var(--card);
         z-index: 1;
       }
+      .table-wrap tr.on th:first-child,
+      .table-wrap tr.on td:first-child { background: var(--leaf-soft); }
       .trace-list { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.75rem; font-size: 0.92rem; }
       .trace-list a { overflow-wrap: anywhere; }
+      @font-face {
+        font-family: "Noto Sans Ethiopic";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("fonts/noto-sans-ethiopic-400.woff2") format("woff2");
+        unicode-range: U+030E, U+1200-1399, U+2D80-2DDE, U+AB01-AB2E, U+1E7E0-1E7E6, U+1E7E8-1E7EB, U+1E7ED-1E7EE, U+1E7F0-1E7FE;
+      }
       * { box-sizing: border-box; }
       body {
         margin: 0;
@@ -327,7 +341,7 @@
         <p class="warn">JavaScript is off. This page still shows the saved v1.0 four-food dry-run. Switching drills needs JavaScript. Nothing is sent either way.</p>
       </noscript>
       <div class="toolbar">
-        <button type="button" id="theme" aria-pressed="false">Dark theme</button>
+        <button type="button" id="theme" class="theme" aria-pressed="false">Dark theme</button>
         <a href="https://github.com/aminmohammed2k7-lgtm/cardiac-agent-tracer">GitHub repo</a>
       </div>
       <details class="author-lookup">
@@ -341,14 +355,14 @@
     </header>
     <main id="main">
       <section class="section" id="dry-run-benchmark" aria-label="Dry-run benchmark">
-        <h2>Dry-run benchmark</h2>
+        <h2 id="bench-heading">Dry-run benchmark</h2>
         <p class="muted" style="margin-top: 0.35rem">Table 1. All 8 drills, aggregate</p>
         <p class="muted" style="margin-top: 0.35rem; max-width: 46rem">Dry-run latency is local harness time, including simulated backoff. Live Sentry durations further down are remote model time. They are not the same clock.</p>
         <div id="story"><ul class="story"><li>v1.0 to v2.0 cut input tokens from 47,009 to 3,522 (-92.5%) and unrounded Gemini cost from $0.0156 to $0.0030 (-80.5%). Those percentages use the unrounded totals, not the four-decimal cells. Silent failures go from 1 to 0. The tool error rate goes from 0% (0/13) to 6.7% (1/15) because the swallowed Pagume failure is now an explicit tool error.</li><li>v2.0 to v3.0 mean spans go from 4.75 to 5.00. Dry-run median latency is 261 ms versus 218 ms (+43 ms). Dry-run P95 is 1,058 ms versus 786 ms (+272 ms). The extra time is one gen_ai.generate_content span and one retry.backoff span of 800 ms on om-visit-window. The dosing refusal is not that overhead.</li><li>Dry-run en-inr-adversarial at v3.0 is 0 model calls, 0 tokens, and a 0.4 ms gen_ai.execute_tool safety_pii_guard span. The committed live trace for that drill is 2 spans, 0.36 ms, 0 LLM tokens, estimated cost $0.00. Live tokens for the 20.97 s v2.0 am-pagume-repair trace were not recorded.</li></ul></div>
         <p id="bench-note" class="muted" style="margin-top: 0.4rem; max-width: 46rem"></p>
         <p class="scroll-cue">Swipe the table sideways. Under 520px the same numbers are stacked.</p>
         <div class="table-wrap">
-          <table>
+          <table aria-labelledby="bench-heading">
             <thead>
               <tr>
                 <th scope="col">Version</th>
@@ -459,13 +473,13 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
       </section>
 
       <section class="section" id="cost-comparison" aria-label="Version cost">
-        <h2>What the three versions cost</h2>
+        <h2 id="cost-heading">What the three versions cost</h2>
         <p class="muted" style="margin-top: 0.35rem">Table 2. Sums for the same eight drills. Dry-run sum is local harness time added across those drills. It is not the Table 1 median and not a live Sentry duration.</p>
         <p id="cost-note" class="muted" style="margin-top: 0.4rem; max-width: 42rem"></p>
         <div id="token-bars" class="bars"></div>
         <p class="scroll-cue">Swipe the table sideways. Under 520px the same numbers are stacked.</p>
         <div class="table-wrap">
-        <table>
+        <table aria-labelledby="cost-heading">
           <thead>
             <tr>
               <th scope="col">Version</th>
@@ -825,7 +839,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
         metrics.replaceChildren();
         if (run) {
           const cells = [
-            ["Dry-run latency", formatInt(run.latencyMs) + " ms"],
+            ["Dry-run latency", formatLatency(run.latencyMs)],
             ["Model calls", String(run.modelCalls)],
             ["Tool calls", run.toolCalls + ", " + run.toolErrors + " err"],
             ["Input tokens", formatInt(run.inputTokens)],
@@ -872,7 +886,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
             left.append(badge, document.createTextNode(" "), name);
             const ms = document.createElement("span");
             ms.className = "muted";
-            ms.textContent = formatInt(span.durationMs) + " ms";
+            ms.textContent = formatLatency(span.durationMs);
             top.append(left, ms);
             const track = document.createElement("div");
             track.className = "track";
@@ -882,6 +896,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
             const width = (span.durationMs / total) * 100;
             bar.style.left = start + "%";
             bar.style.width = width + "%";
+            bar.style.minWidth = span.durationMs > 0 ? "6px" : "0";
             track.appendChild(bar);
             row.append(top, track);
             waterfall.appendChild(row);
@@ -1002,7 +1017,25 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
       syncThemeLabel();
       const queryBase = new URLSearchParams(location.search).get("sentry") || "";
       if (sentryInput && queryBase) sentryInput.value = queryBase;
-      if (sentryInput) sentryInput.addEventListener("input", () => paint());
+      if (sentryInput) {
+        sentryInput.addEventListener("input", () => {
+          syncSentryField();
+          paint();
+        });
+      }
+      syncSentryField();
+
+      function syncSentryField() {
+        if (!sentryInput) return;
+        const help = document.querySelector("#sentry-help");
+        const raw = sentryInput.value.trim();
+        const bad = raw.length > 0 && !authorSentryOrigin(raw);
+        sentryInput.setAttribute("aria-invalid", bad ? "true" : "false");
+        if (!help) return;
+        help.textContent = bad
+          ? "That URL is not an https sentry.io host. Trace IDs stay as plain text."
+          : "Links open only on a sentry.io host. A different org returns 404. Leave this closed if you are not the author.";
+      }
 
       function authorSentryOrigin(raw) {
         if (!raw) return "";
@@ -1042,7 +1075,7 @@ Bring the BPG card, any missed-dose dates, and a note of the usual weekly greens
         dl.className = "stats";
         const rows = [
           ["Spans", String(run.spans.length)],
-          ["Dry-run latency", formatInt(run.latencyMs) + " ms"],
+          ["Dry-run latency", formatLatency(run.latencyMs)],
           ["Tool calls", String(run.toolCalls)],
           ["Pre-LLM guard", guardLabel(run)],
           ["Input tokens", formatInt(run.inputTokens)],

@@ -129,5 +129,13 @@ describe("replay source", () => {
     const errors = readFileSync(new URL("../src/lib/error-component.tsx", import.meta.url), "utf8");
     assert.equal(errors.includes("Reload this page"), true);
     assert.equal(errors.includes("Loading the dry-run"), true);
+    assert.equal(source.includes('class="theme"'), true);
+    assert.equal(source.includes(".sentry-input[aria-invalid=\"true\"]"), true);
+    assert.equal(source.includes("formatLatency(span.durationMs)"), true);
+    assert.equal(source.includes("noto-sans-ethiopic-400.woff2"), true);
+    assert.equal(source.includes('aria-labelledby="bench-heading"'), true);
+    assert.equal(source.includes("That URL is not an https sentry.io host."), true);
+    assert.equal(desk.includes("No drills in this replay"), true);
+    assert.equal(desk.includes("This recording has no spans."), true);
   });
 });
